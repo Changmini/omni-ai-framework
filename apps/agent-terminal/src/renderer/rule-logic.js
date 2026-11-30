@@ -63,6 +63,25 @@
 
   const FREQS = { every: '매번', once: '세션당 1번', changed: '바뀔 때만' };
   const VARS = ['terminal', 'branch', 'cwd', 'prompt', 'command', 'file', 'tool', 'last_answer'];
+  // What each {name} becomes, shown under the {} 값 button. The app puts the
+  // value in before the text is used; a name not listed stays as written.
+  const VAR_HELP = {
+    terminal: '규칙이 실행된 터미널 이름',
+    branch: '그 터미널의 git 브랜치',
+    cwd: '작업 폴더 경로',
+    prompt: '보낸 프롬프트 (프롬프트일 때)',
+    command: '실행할 명령 (Bash일 때)',
+    file: '파일 경로 (파일을 읽거나 고칠 때)',
+    tool: '도구 이름 (예: Bash, Edit)',
+    last_answer: 'Claude의 마지막 답 (작업 끝일 때)',
+  };
+  // The same for a timer rule's instruction (src/automation.js buildPrompt).
+  const TIMER_VAR_HELP = {
+    project: '프로젝트 폴더 경로',
+    period: '읽은 기간 (예: 12시간, 1시간 30분)',
+    skills: '이미 있는 스킬 이름 (프로젝트와 사용자 스킬 폴더, 없으면 "없음")',
+    hours: '읽은 기간을 시간 단위로 (예전 지시문용)',
+  };
   const SUBJECT_MAX = 20000;
 
   // The text a condition looks at for a hook event: the prompt, the tool and
@@ -251,5 +270,5 @@
     { group: '결과에 남기기', name: '승인 요청 남기기', event: 'wait', cond: none, scope: all, action: { kind: 'result', text: '「{terminal}」 승인 대기: {tool} {command}{file}' }, freq: 'every' },
   ];
 
-  return { EVENTS, EVENT_OF_HOOK, HOOK_EVENTS, EVERY, clampMinutes, everyMinutes, periodText, ACTIONS, PRESETS, GROUP_ICONS, FREQS, VARS, TEMPLATES, SKILLS_PROMPT, subject, vars, fillText, condHolds, agentMatches, fires, describe, describeParts };
+  return { EVENTS, EVENT_OF_HOOK, HOOK_EVENTS, EVERY, clampMinutes, everyMinutes, periodText, ACTIONS, PRESETS, GROUP_ICONS, FREQS, VARS, VAR_HELP, TIMER_VAR_HELP, TEMPLATES, SKILLS_PROMPT, subject, vars, fillText, condHolds, agentMatches, fires, describe, describeParts };
 }));

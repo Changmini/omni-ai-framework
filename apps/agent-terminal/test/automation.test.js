@@ -55,6 +55,9 @@ test('buildPrompt fills the rule text, adds the requests and, for skills, the an
   assert.match(p, /이미 있는 스킬\(develop\)/);
   assert.match(p, /배포 체크리스트 만들어줘/);
   assert.match(p, /"skills": \[/);
+  // Every name the {} 값 list shows for a timer rule is filled.
+  const all = Object.keys(RuleLogic.TIMER_VAR_HELP).map((k) => `{${k}}`).join(' ');
+  assert.doesNotMatch(buildPrompt({ action: { kind: 'agent', text: all } }, { project: '/p', minutes: 30, skills: [], requests: [] }), /\{\w+\}/);
   const plain = buildPrompt({ action: { kind: 'agent', preset: '', text: '요약해줘' } }, { project: '/p', minutes: 60, skills: [], requests: [] });
   assert.doesNotMatch(plain, /답 형식/);
   // Many long requests: the oldest are left out, the newest kept.
