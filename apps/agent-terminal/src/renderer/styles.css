@@ -1000,7 +1000,7 @@ textarea.pp-in { resize: vertical; font-family: var(--mono); font-size: 12px; li
 .rl-skip { margin: 4px 0 0 34px; font-size: 11.5px; color: var(--wait); }
 .rl-ed { display: grid; gap: 10px; margin: 10px 0 2px; } /* the full width, not under the name */
 /* 항목 | (icon) control: the label beside the control, notes under it. */
-.rl-field { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+.rl-field { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 4px 6px; } /* 38px: the widest label, 받는 곳 */
 .rl-field > :not(.rl-k) { grid-column: 2; }
 .rl-field.stack { grid-template-columns: minmax(0, 1fr); }
 .rl-field.stack > :not(.rl-k) { grid-column: 1; }
