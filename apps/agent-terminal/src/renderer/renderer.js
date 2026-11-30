@@ -2704,11 +2704,7 @@ function ruleEditor(r) {
     text.value = r.action.text || '';
     text.placeholder = kind === 'context' ? 'Claude에게 붙일 글' : kind === 'fill' ? '넣을 글' : kind === 'result' ? '자동화 결과 탭에 남길 글' : 'Claude에게 보일 이유';
     text.addEventListener('input', () => { r.action.text = text.value; changed(); });
-    // The values a text can use, behind a small "{ }" (hover or focus).
-    const vals = h('span', 'rl-vars', '{ } 값');
-    vals.tabIndex = 0;
-    vals.title = RuleLogic.VARS.map((v) => `{${v}}`).join('  ');
-    parts.push(field(kind === 'context' ? '붙일 글' : kind === 'fill' ? '넣을 글' : kind === 'result' ? '남길 글' : '이유', text, vals));
+    parts.push(field(kind === 'context' ? '붙일 글' : kind === 'fill' ? '넣을 글' : kind === 'result' ? '남길 글' : '이유', text, varsHelp(RuleLogic.VAR_HELP)));
   }
   if (kind === 'pipeline') parts.push(h('div', 'rl-note', '연결된 노드와 앞뒤 노드'));
   if (kind !== 'block' && kind !== 'ask') {
@@ -2781,9 +2777,6 @@ function timerEditor(r, ed, { name, when, field, select, changed }) {
   text.value = r.action.text || '';
   text.placeholder = '에이전트에게 줄 지시. 지난 기간의 요청 기록은 앱이 뒤에 붙입니다.';
   text.addEventListener('input', () => { r.action.text = text.value; changed(); });
-  const vals = h('span', 'rl-vars', '{ } 값');
-  vals.tabIndex = 0;
-  vals.title = '{project}  {period}  {skills}';
   const status = h('div', 'rl-note');
   const run = Icons.label(h('button', 'btn ic-btn'), 'play', '지금 실행');
   run.type = 'button';
@@ -2812,7 +2805,7 @@ function timerEditor(r, ed, { name, when, field, select, changed }) {
     field('이름', name),
     field('언제', rulePick('timer', when), (() => { const row = h('div', 'rl-inline'); row.append(hrs, h('span', 'rl-unit', '시간'), mins, h('span', 'rl-unit', '분마다')); return row; })()),
     field('무엇을', rulePick('agent', job)),
-    field('지시', text, vals),
+    field('지시', text, varsHelp(RuleLogic.TIMER_VAR_HELP)),
     h('div', 'rl-note', '앱이 켜져 있는 동안 프로젝트마다 Claude를 따로 한 번씩 실행합니다. 실행마다 사용량이 듭니다. 결과는 자동화 결과 탭에 쌓입니다.'),
     status, foot,
   );
@@ -2824,6 +2817,27 @@ const dayClock = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d
 let autoState = {};
 api.automationState().then((s) => { autoState = s || {}; rulesLive(); }).catch(() => {});
 api.onAutomationState((s) => { autoState = s || {}; rulesLive(); });
+
+// The {} 값 button under a rule's text: opens the list of {names} the app
+// fills in that text and what each becomes.
+function varsHelp(help) {
+  const wrap = h('div', 'rl-varwrap');
+  const btn = h('button', 'rl-vars', '{ } 값');
+  btn.type = 'button';
+  btn.title = '쓸 수 있는 값 보기';
+  btn.setAttribute('aria-expanded', 'false');
+  const box = h('div', 'rl-varhelp');
+  box.hidden = true;
+  const list = h('dl', 'rl-varlist');
+  for (const [k, d] of Object.entries(help)) list.append(h('dt', '', `{${k}}`), h('dd', '', d));
+  box.append(h('div', 'rl-note', '앱이 실제 값으로 바꿔서 넣습니다. 목록에 없는 이름은 그대로 갑니다.'), list);
+  btn.addEventListener('click', () => {
+    box.hidden = !box.hidden;
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+  });
+  wrap.append(btn, box);
+  return wrap;
+}
 
 // A select with the icon of its value in a tile on its left (an option
 // itself can only hold text).
