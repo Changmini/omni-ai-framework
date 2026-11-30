@@ -138,22 +138,91 @@ Atlassian MCP 플러그인(공식 마켓플레이스의 `atlassian`)의 도구�
 - 훅 판정은 합성 입력 25건으로 테스트했습니다(`tests/test-jira-guard.sh`).
 - **실제 Atlassian 서버 응답 형식으로는 확인하지 못했습니다.** 응답 어디에 있든 `key`와 `fields.assignee.accountId`가 있는 객체를 찾도록 만들었습니다.
 
-## 설치: `claude-code/` 폴더를 마켓플레이스로 등록
+## 설치
 
-마켓플레이스가 저장소 루트가 아닌 `claude-code/`에 있으므로, **저장소를 clone한 뒤 `claude-code/` 폴더 경로로 등록**합니다. 컴퓨터마다 한 번만 하면 됩니다.
+저장소를 **사용자 폴더**에 받고, 그 안의 `claude-code/` 폴더를 마켓플레이스로 등록한 뒤 플러그인을 설치합니다. 컴퓨터마다 한 번만 하면 됩니다. 아래 두 방법 중 하나를 골라 **순서대로만** 따라 하면 바로 쓸 수 있습니다. 이렇게 설치한 플러그인은 그 컴퓨터의 모든 프로젝트에서 켜집니다(한 프로젝트에만 켜려면 아래 「프로젝트 하나에만 켜기」).
+
+| 운영체제 | 받는 위치 |
+| --- | --- |
+| macOS · Linux · WSL | `~/omni-ai-framework` |
+| Windows | `C:\Users\<사용자>\omni-ai-framework` |
+
+### 방법 1. Claude 세션 안에서
+
+`claude`를 실행한 화면의 입력칸에 한 줄씩 넣고 Enter를 누릅니다. `!`로 시작하는 줄은 Claude가 아니라 셸이 실행합니다. Windows에서도 Claude Code는 이 줄을 Git Bash로 실행하므로 같은 줄을 그대로 씁니다.
+
+1. 저장소 받기
+   ```
+   ! git clone https://github.com/changmini/omni-ai-framework ~/omni-ai-framework
+   ```
+2. 마켓플레이스 등록
+   ```
+   /plugin marketplace add ~/omni-ai-framework/claude-code
+   ```
+3. 플러그인 설치(한 줄씩)
+   ```
+   /plugin install omni-core@omni-ai-framework
+   ```
+   ```
+   /plugin install omni-guardrails@omni-ai-framework
+   ```
+   ```
+   /plugin install omni-pipeline@omni-ai-framework
+   ```
+   ```
+   /plugin install superpowers@omni-ai-framework
+   ```
+   ```
+   /plugin install playwright-cli@omni-ai-framework
+   ```
+4. 지금 세션에 바로 적용
+   ```
+   /reload-plugins
+   ```
+5. 확인: `/plugin`을 열어 설치된 목록에 다섯 개가 있으면 됩니다.
+
+### 방법 2. 터미널에서 (Claude 밖)
+
+**macOS · Linux · WSL (bash · zsh)**
 
 ```bash
 git clone https://github.com/changmini/omni-ai-framework ~/omni-ai-framework
+```
+
+```bash
 claude plugin marketplace add ~/omni-ai-framework/claude-code
 ```
 
-`✔ Successfully added marketplace: omni-ai-framework`가 나오면 됩니다. 이후 아래 A·B 중 원하는 방식으로 플러그인을 켭니다.
+```bash
+for p in omni-core omni-guardrails omni-pipeline superpowers playwright-cli; do claude plugin install "$p@omni-ai-framework"; done
+```
+
+**Windows (PowerShell)**: `~` 대신 `$HOME`을 씁니다. PowerShell 버전에 따라 `~`가 git에 글자 그대로 넘어가 `~`라는 폴더가 생길 수 있습니다.
+
+```powershell
+git clone https://github.com/changmini/omni-ai-framework "$HOME\omni-ai-framework"
+```
+
+```powershell
+claude plugin marketplace add "$HOME\omni-ai-framework\claude-code"
+```
+
+```powershell
+foreach ($p in 'omni-core', 'omni-guardrails', 'omni-pipeline', 'superpowers', 'playwright-cli') { claude plugin install "$p@omni-ai-framework" }
+```
+
+확인: `claude plugin list`에 다섯 개가 `enabled`로 보이면 됩니다. 이미 열려 있던 Claude 세션에는 그 세션에서 `/reload-plugins`를 실행하거나 새 세션을 엽니다.
+
+- 확인한 범위: 방법 2(bash)는 Claude Code 2.1.332에서 빈 사용자 폴더에 처음부터 실행해 다섯 개 모두 설치됨을 확인했습니다. 방법 1과 PowerShell 줄은 같은 명령의 세션용·Windows용 표기로, 공식 문서 기준이며 이 저장소에서 따로 실행해 보지는 않았습니다.
+- `omni-jira`는 Atlassian 플러그인과 담당자 설정이 필요해 위 목록에서 뺐습니다. [Jira 담당자 제한](#jira-담당자-제한-omni-jira)을 보고 따로 설치합니다.
 
 > **쓸 수 없는 방법**: `claude plugin marketplace add changmini/omni-ai-framework`(GitHub 한 줄 등록)는 저장소 루트의 `.claude-plugin/`만 찾기 때문에 실패합니다. settings의 GitHub 소스에 `"path": "claude-code/.claude-plugin/marketplace.json"`을 지정하는 방법은 공식 문서에 있지만, Claude Code v2.1.296에서 실측한 결과 등록은 되어도 `Marketplace omni-ai-framework failed to load: cache-miss`로 플러그인이 로드되지 않았습니다.
 
-**업데이트**: 로컬 폴더로 등록한 마켓플레이스는 파일을 제자리에서 읽습니다. `git -C ~/omni-ai-framework pull` 후 새 세션을 시작하거나 세션 안에서 `/reload-plugins`를 실행하면 반영됩니다.
+**업데이트**: 로컬 폴더로 등록한 마켓플레이스는 파일을 제자리에서 읽습니다. 받은 폴더에서 `git pull`을 한 뒤(`git -C ~/omni-ai-framework pull`, PowerShell은 `git -C "$HOME\omni-ai-framework" pull`) 새 세션을 시작하거나 세션 안에서 `/reload-plugins`를 실행하면 반영됩니다.
 
-### A. 프로젝트 단위로 켜기 (권장)
+### 프로젝트 하나에만 켜기 (팀 기본 구성 포함)
+
+위 설치 대신 특정 프로젝트에만 켜고, 그 프로젝트에 팀 기본 구성(`CLAUDE.md`, `.claude/settings.json` 등)까지 넣을 때 씁니다. 저장소 받기와 마켓플레이스 등록(위 1·2단계)은 먼저 해 둡니다. 스크립트는 bash용이라 Windows에서는 Git Bash에서 실행합니다.
 
 ```bash
 ~/omni-ai-framework/claude-code/scripts/bootstrap-project.sh /path/to/your-project
@@ -170,15 +239,7 @@ claude plugin marketplace add ~/omni-ai-framework/claude-code
 
 플러그인은 이 프로젝트에서만 켜지고, 다른 프로젝트에는 영향이 없습니다.
 
-### B. 내 컴퓨터의 모든 프로젝트에서 켜기
-
-```bash
-for p in omni-core omni-guardrails omni-pipeline superpowers playwright-cli; do
-  claude plugin install "$p@omni-ai-framework"
-done
-```
-
-### C. 클라우드 세션 (claude.ai/code 등)
+### 클라우드 세션 (claude.ai/code 등)
 
 클라우드 세션은 저장소 설정의 `enabledPlugins`로 플러그인을 **설치하지 않습니다**. 대신 저장소에 커밋된 `.claude/skills/`, `.claude/agents/`, `.claude/settings.json` 훅은 로드합니다.
 그래서 구성요소를 프로젝트에 직접 복사(vendoring)해 커밋합니다. 마켓플레이스 등록은 필요 없고, 외부 플러그인은 스크립트가 고정 sha로 GitHub에서 받아옵니다(실행하는 컴퓨터에 git과 네트워크 필요).
@@ -197,10 +258,10 @@ done
 
 - 확인: `claude plugin list`(설치된 플러그인, 범위, 버전), `claude plugin details omni-core@omni-ai-framework`(스킬 목록과 토큰 비용). 세션 안에서는 `/plugin`.
 - 한 플러그인만 이 프로젝트에 켜기: 프로젝트 폴더에서 `claude plugin install omni-core@omni-ai-framework --scope project`(모든 프로젝트는 `--scope user`).
-- 업데이트: `git -C ~/omni-ai-framework pull` 후 새 세션 또는 `/reload-plugins`. 로컬 폴더 마켓플레이스는 원본 폴더를 바로 읽으므로 `claude plugin update`는 "nothing to update"라고 답합니다. 클라우드용 복사본(C)은 `vendor-plugins.py`를 다시 실행해 커밋합니다.
+- 업데이트: `git -C ~/omni-ai-framework pull` 후 새 세션 또는 `/reload-plugins`. 로컬 폴더 마켓플레이스는 원본 폴더를 바로 읽으므로 `claude plugin update`는 "nothing to update"라고 답합니다. 클라우드용 복사본은 `vendor-plugins.py`를 다시 실행해 커밋합니다.
 - Omni Agent Terminal의 HTML 미리보기에 쓰는 `diagram` 스킬 설치는 [앱 README](../apps/agent-terminal/README.md#그림-스킬-설치-omni-core-플러그인의-diagram)에 단계별로 있습니다.
 
-### D. 조직 전체 강제 적용
+### 조직 전체 강제 적용
 
 관리자가 각 머신의 같은 경로에 저장소를 배포하고, managed settings(claude.ai 관리 콘솔, MDM, `managed-settings.json`)에 다음을 넣으면 모든 머신에 강제 적용됩니다.
 

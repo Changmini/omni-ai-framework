@@ -77,6 +77,8 @@ Kimi는 이 환경에 계정이 없어 실행하지 못했고, 소스 코드와 
 
 ## 사용법
 
+저장소는 사용자 폴더에 받습니다(macOS·Linux·WSL `~/omni-ai-framework`, Windows `C:\Users\<사용자>\omni-ai-framework`). Windows PowerShell에서는 `git clone https://github.com/changmini/omni-ai-framework "$HOME\omni-ai-framework"`처럼 `~` 대신 `$HOME`을 씁니다.
+
 ```bash
 git clone https://github.com/changmini/omni-ai-framework ~/omni-ai-framework
 OMNI=~/omni-ai-framework/universal/tools/omni.py
