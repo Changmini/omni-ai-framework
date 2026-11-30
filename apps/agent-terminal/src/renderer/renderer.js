@@ -4500,7 +4500,7 @@ if (previewPane) {
 // becomes a request in that project's Claude input (not sent).
 const rs = {
   list: $('#rs-list'), empty: $('#rs-empty'), count: $('#rs-count'), msg: $('#rs-msg'),
-  clear: $('#rs-clear'), start: $('#rs-start'), tab: document.querySelector('.inspector-head .tab[data-tab="results"]'),
+  clear: $('#rs-clear'), tab: document.querySelector('.inspector-head .tab[data-tab="results"]'),
   items: [], seen: readPref('resultsSeen', '') || '', loaded: false,
 };
 
@@ -4636,19 +4636,10 @@ function resultItem(x) {
 }
 
 Icons.label(rs.clear, 'trash', '모두 지우기');
-Icons.label(rs.start, 'plus', '추천 스킬 찾기 규칙 만들기');
 Icons.label(rulesEls.add, 'plus', '규칙');
 Icons.label(rulesEls.templates, 'chevron', '템플릿', true);
 rs.clear.addEventListener('click', () => {
   if (window.confirm('자동화 결과를 모두 지울까요?')) api.resultsClear();
-});
-// The empty tab's shortcut: the skill search rule, opened in the 자동화 tab.
-rs.start.addEventListener('click', () => {
-  const t = RuleLogic.TEMPLATES.find((x) => x.event === 'timer' && x.action.preset === 'skills');
-  let r = rules.find((x) => x.event === 'timer' && x.action.preset === 'skills');
-  if (!r) { r = newRule(t); rules.push(r); saveRules(); }
-  ruleOpen = r.id;
-  setInspectorTab('rules');
 });
 api.resultsList().then((items) => { rs.items = items || []; markResults(); }).catch(() => {});
 

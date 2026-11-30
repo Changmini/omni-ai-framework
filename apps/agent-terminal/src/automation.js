@@ -219,7 +219,9 @@ function parseSkills(text) {
 // prompt and answers. The app's hooks are not
 // added (that is the terminals' wrapper), so nothing reports back to the app.
 function runClaude({ prompt, cwd, distro = null, platform = process.platform, spawnFn = spawn, timeout = RUN_TIMEOUT }) {
-  const args = ['-p', '--output-format', 'json', '--max-turns', '3', '--tools', ''];
+  // --no-session-persistence: the run is not saved as a conversation, so it is
+  // not read back as the user's requests next time or listed by --resume.
+  const args = ['-p', '--output-format', 'json', '--max-turns', '3', '--tools', '', '--no-session-persistence'];
   let cmd = 'claude';
   let argv = args;
   const opts = { cwd: distro ? undefined : cwd, env: { ...process.env, OMNI_AUTOMATION: '1' }, windowsHide: true };
