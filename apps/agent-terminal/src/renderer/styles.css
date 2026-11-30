@@ -999,7 +999,12 @@ textarea.pp-in { resize: vertical; font-family: var(--mono); font-size: 12px; li
 .rl-hits { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .rl-skip { margin: 4px 0 0 34px; font-size: 11.5px; color: var(--wait); }
 .rl-ed { display: grid; gap: 10px; margin: 10px 0 2px; } /* the full width, not under the name */
-.rl-field { display: grid; gap: 4px; }
+/* 항목 | (icon) control: the label beside the control, notes under it. */
+.rl-field { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+.rl-field > :not(.rl-k) { grid-column: 2; }
+.rl-field.stack { grid-template-columns: minmax(0, 1fr); }
+.rl-field.stack > :not(.rl-k) { grid-column: 1; }
+.rl-ed textarea.pp-in { min-height: 0; } /* its rows: 3 for a hook rule, 6 for a timer's instruction */
 .rl-k { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .rl-seg { align-self: start; width: max-content; }
 .rl-note { font-size: 11.5px; color: var(--muted); white-space: pre-line; }

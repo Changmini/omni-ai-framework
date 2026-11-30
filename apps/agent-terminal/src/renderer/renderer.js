@@ -2644,7 +2644,13 @@ function ruleEditor(saved) {
   // A change of the rule's shape (event, condition kind, action) draws the
   // editor again from the copy.
   const changed = (redraw) => { if (redraw) ed.replaceWith(ruleEditor(saved)); else showSave(); };
-  const field = (label, ...els) => { const l = h('div', 'rl-field'); l.append(h('span', 'rl-k', label), ...els); return l; };
+  // A row: 항목 | (icon) control, with any note under the control. A field
+  // with a textarea (지시 and the like) keeps its label above.
+  const field = (label, ...els) => {
+    const l = h('div', `rl-field${els.some((e) => e.tagName === 'TEXTAREA') ? ' stack' : ''}`);
+    l.append(h('span', 'rl-k', label), ...els);
+    return l;
+  };
   const select = (options, value, onChange) => {
     const s = document.createElement('select');
     s.className = 'pp-in';
@@ -2703,14 +2709,17 @@ function ruleEditor(saved) {
     b.addEventListener('click', () => { if (k !== (r.cond.kind || 'none')) r.cond = { kind: k, value: k === 'none' ? '' : r.cond.value || '' }; changed(true); });
     seg.append(b);
   }
-  const condHint = h('div', 'rl-note');
+  // Where the condition looks goes in the box's placeholder; the line under
+  // it shows only a broken regex.
+  const condHint = h('div', 'rl-note bad');
   const condCheck = () => {
     let bad = false;
     if (r.cond.kind === 'regex' && r.cond.value) { try { new RegExp(r.cond.value); } catch { bad = true; } }
-    condHint.textContent = bad ? '잘못된 정규식' : RULE_SUBJECT[r.event] || '';
-    condHint.classList.toggle('bad', bad);
+    condHint.textContent = bad ? '잘못된 정규식' : '';
+    condHint.hidden = !bad;
   };
-  const condValue = input(r.cond.value, r.cond.kind === 'regex' ? '예: git push|migrate' : '예: 배포', (v) => { r.cond.value = v; delete r.cond.label; condCheck(); changed(); }, 'pp-in mono');
+  const lookIn = RULE_SUBJECT[r.event] || '찾을 곳';
+  const condValue = input(r.cond.value, r.cond.kind === 'regex' ? `${lookIn}: 정규식 (예: git push|migrate)` : `${lookIn}에서 찾을 글 (예: 배포)`, (v) => { r.cond.value = v; delete r.cond.label; condCheck(); changed(); }, 'pp-in mono');
   condValue.hidden = r.cond.kind === 'none';
   condCheck();
 
@@ -2949,14 +2958,13 @@ function rulePick(icon, el) {
   return d;
 }
 
-// What a condition is checked against, per event.
+// What a condition is checked against, per event (in the box's placeholder).
 const RULE_SUBJECT = {
-  prompt: '찾는 곳: 보낸 글',
-  pre: '찾는 곳: 도구 + 명령·경로 (예: Bash git push)',
-  post: '찾는 곳: 도구 + 명령·경로',
-  wait: '찾는 곳: 도구 + 명령',
-  stop: '찾는 곳: 마지막 답',
-  compact: '조건 없음',
+  prompt: '보낸 글',
+  pre: '도구와 명령·경로',
+  post: '도구와 명령·경로',
+  wait: '도구와 명령',
+  stop: '마지막 답',
 };
 
 // 규칙: first the kind, a hook (Claude does something) or a schedule.
