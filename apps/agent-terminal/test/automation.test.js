@@ -45,33 +45,42 @@ test('readRequests groups the period\'s requests by project folder', async () =>
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('buildPrompt fills the rule text, adds the requests and, for skills, the answer form', () => {
+test('buildPrompt fills the rule text, adds the requests by project and, for skills, the answer form', () => {
   const rule = { action: { kind: 'agent', preset: 'skills', text: RuleLogic.SKILLS_PROMPT } };
-  const p = buildPrompt(rule, { project: '/home/user/sample-app', minutes: 90, skills: ['develop'], requests: [{ at: Date.parse('2026-11-27T01:00:00Z'), text: '배포 체크리스트 만들어줘' }] });
-  assert.match(p, /\/home\/user\/sample-app/);
+  const at = Date.parse('2026-11-27T01:00:00Z');
+  const p = buildPrompt(rule, {
+    project: '/home/user', minutes: 90, skills: ['notes'],
+    projects: [
+      { project: '/home/user/sample-app', skills: ['develop'], requests: [{ at, text: '배포 체크리스트 만들어줘' }] },
+      { project: '/home/user/sample-api', skills: [], requests: [{ at: at + 1000, text: 'API 문서 갱신해줘' }] },
+    ],
+  });
   assert.match(p, /지난 1시간 30분 동안/);
+  assert.match(p, /사용자 스킬 notes/);
+  assert.match(p, /프로젝트 2개, 요청 2개/);
+  assert.match(p, /### \/home\/user\/sample-app \(이미 있는 스킬: develop\)\n- \[[^\]]+\] 배포 체크리스트 만들어줘/);
+  assert.match(p, /### \/home\/user\/sample-api \(이미 있는 스킬: 없음\)\n- \[[^\]]+\] API 문서 갱신해줘/);
+  assert.match(p, /"projects": \[/);
   // A text saved before {period} keeps {hours}, in whole hours.
-  assert.match(buildPrompt({ action: { kind: 'agent', text: '지난 {hours}시간' } }, { project: '/p', minutes: 720, skills: [], requests: [] }), /지난 12시간/);
-  assert.match(p, /이미 있는 스킬\(develop\)/);
-  assert.match(p, /배포 체크리스트 만들어줘/);
-  assert.match(p, /"skills": \[/);
+  assert.match(buildPrompt({ action: { kind: 'agent', text: '지난 {hours}시간' } }, { project: '/p', minutes: 720, skills: [] }), /지난 12시간/);
   // Every name the {} 값 list shows for a timer rule is filled.
   const all = Object.keys(RuleLogic.TIMER_VAR_HELP).map((k) => `{${k}}`).join(' ');
-  assert.doesNotMatch(buildPrompt({ action: { kind: 'agent', text: all } }, { project: '/p', minutes: 30, skills: [], requests: [] }), /\{\w+\}/);
-  const plain = buildPrompt({ action: { kind: 'agent', preset: '', text: '요약해줘' } }, { project: '/p', minutes: 60, skills: [], requests: [] });
-  assert.doesNotMatch(plain, /답 형식/);
+  assert.doesNotMatch(buildPrompt({ action: { kind: 'agent', text: all } }, { project: '/p', minutes: 30, skills: [] }), /\{\w+\}/);
+  // Without 대화 기록: the instruction only.
+  assert.strictEqual(buildPrompt({ action: { kind: 'agent', preset: '', text: '테스트 돌려서 정리해줘' } }, { project: '/p', minutes: 60, skills: [] }), '테스트 돌려서 정리해줘');
   // Many long requests: the oldest are left out, the newest kept.
   const many = Array.from({ length: 400 }, (_, i) => ({ at: i * 1000, text: `${i} ${'가'.repeat(590)}` }));
-  const big = buildPrompt(rule, { project: '/p', minutes: 720, skills: [], requests: many });
+  const big = buildPrompt(rule, { project: '/p', minutes: 720, skills: [], projects: [{ project: '/p', skills: [], requests: many }] });
   assert.ok(big.length < 70000);
   assert.match(big, /399 /);
   assert.doesNotMatch(big, /\] 0 /);
 });
 
-test('parseSkills reads the JSON answer and cleans each recommendation', () => {
-  const s = parseSkills('여기 있습니다\n```json\n{"skills":[{"name":"Deploy Check!","title":"배포 전 점검","why":"매번 같은 순서","evidence":["배포 전 시험","배포 전 마이그레이션"],"count":4},{"name":"x"}]}\n```');
-  assert.deepStrictEqual(s, [{ name: 'deploy-check', title: '배포 전 점검', why: '매번 같은 순서', evidence: ['배포 전 시험', '배포 전 마이그레이션'], count: 4 }]);
-  assert.deepStrictEqual(parseSkills('{"skills": []}'), []);
+test('parseSkills reads the answer by project and cleans each recommendation', () => {
+  const s = parseSkills('여기 있습니다\n```json\n{"projects":[{"project":"/home/user/sample-app","skills":[{"name":"Deploy Check!","title":"배포 전 점검","why":"매번 같은 순서","evidence":["배포 전 시험","배포 전 마이그레이션"],"count":4},{"name":"x"}]}]}\n```');
+  assert.deepStrictEqual(s, [{ project: '/home/user/sample-app', skills: [{ name: 'deploy-check', title: '배포 전 점검', why: '매번 같은 순서', evidence: ['배포 전 시험', '배포 전 마이그레이션'], count: 4 }] }]);
+  assert.deepStrictEqual(parseSkills('{"projects": []}'), []);
+  assert.deepStrictEqual(parseSkills('{"skills": []}'), [{ project: null, skills: [] }]); // the earlier form
   assert.strictEqual(parseSkills('추천 없음'), null);
   assert.strictEqual(parseSkills('{"other": 1}'), null);
 });
@@ -97,25 +106,34 @@ test('Results keeps the newest 100, survives a restart, and ends a cut-off run a
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-function setup({ now, requestsAt = [], period = { every: 12 } } = {}) {
+const ANSWER = JSON.stringify({ projects: [
+  { project: '/home/user/sample-app', skills: [{ name: 'sample', title: '제목', why: '이유', evidence: [] }] },
+  { project: '/home/user/sample-api', skills: [{ name: 'api-docs', title: 'API 문서', why: '이유', evidence: [] }] },
+] });
+
+// requestsAt: requests in sample-app; apiAt: in sample-api.
+function setup({ now, requestsAt = [], apiAt = [], period = { every: 12 }, action = {} } = {}) {
   const dir = tmp();
   const claude = path.join(dir, 'claude');
   fs.mkdirSync(path.join(claude, 'projects', 'p'), { recursive: true });
-  fs.writeFileSync(path.join(claude, 'projects', 'p', 's.jsonl'), requestsAt.map((at, i) => user('/home/user/sample-app', at, `요청 ${i}`)).join(''));
+  fs.writeFileSync(path.join(claude, 'projects', 'p', 's.jsonl'), [
+    ...requestsAt.map((at, i) => user('/home/user/sample-app', at, `요청 ${i}`)),
+    ...apiAt.map((at, i) => user('/home/user/sample-api', at, `API 요청 ${i}`)),
+  ].join(''));
   const rules = new Rules();
-  rules.set({ rules: [{ id: 't', name: '추천 스킬 찾기', enabled: true, event: 'timer', ...period, action: { kind: 'agent', preset: 'skills', text: RuleLogic.SKILLS_PROMPT } }] });
+  rules.set({ rules: [{ id: 't', name: '추천 스킬 찾기', enabled: true, event: 'timer', ...period, action: { kind: 'agent', preset: 'skills', text: RuleLogic.SKILLS_PROMPT, ...action } }] });
   const results = new Results({ file: path.join(dir, 'results.json'), now: () => now.t });
   const calls = [];
-  const run = async (o) => { calls.push(o); return { text: '{"skills":[{"name":"sample","title":"제목","why":"이유","evidence":[]}]}', cost: 0.02 }; };
-  const auto = new Automation({ rules, results, claudeDirs: () => [{ dir: claude, distro: null }], stateFile: path.join(dir, 'state.json'), run, now: () => now.t });
+  const run = async (o) => { calls.push(o); return { text: ANSWER, cost: 0.02 }; };
+  const auto = new Automation({ rules, results, claudeDirs: () => [{ dir: claude, distro: null, home: '/home/user' }], stateFile: path.join(dir, 'state.json'), run, now: () => now.t });
   return { dir, auto, results, calls, stateFile: path.join(dir, 'state.json') };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
-test('Automation: a new rule waits a full period, then runs once per project', async () => {
+test('Automation: a new rule waits a full period, then one Claude for every project', async () => {
   const now = { t: Date.parse('2026-11-27T00:00:00Z') };
-  const s = setup({ now, requestsAt: [now.t + 2 * HOUR, now.t + 3 * HOUR] });
+  const s = setup({ now, requestsAt: [now.t + 2 * HOUR, now.t + 3 * HOUR], apiAt: [now.t + 4 * HOUR] });
   try {
     s.auto.tick();
     await settle();
@@ -127,11 +145,15 @@ test('Automation: a new rule waits a full period, then runs once per project', a
     now.t += HOUR;
     s.auto.tick();
     await settle();
-    assert.strictEqual(s.calls.length, 1);
-    assert.strictEqual(s.calls[0].cwd, '/home/user/sample-app');
-    assert.match(s.calls[0].prompt, /요청 0/);
-    const r = s.results.list()[0];
-    assert.deepStrictEqual([r.status, r.kind, r.requests, r.skills[0].name, r.cost], ['done', 'skills', 2, 'sample', 0.02]);
+    assert.strictEqual(s.calls.length, 1, 'one Claude, not one per project');
+    const c = s.calls[0];
+    assert.strictEqual(c.cwd, '/home/user'); // automatic: home where the conversations were
+    assert.deepStrictEqual(c.addDirs, ['/home/user/sample-app', '/home/user/sample-api']);
+    assert.match(c.prompt, /### \/home\/user\/sample-app[^\n]*\n- \[[^\]]+\] 요청 0/);
+    assert.match(c.prompt, /### \/home\/user\/sample-api[^\n]*\n- \[[^\]]+\] API 요청 0/);
+    // A card per project in the answer.
+    const r = s.results.list().map((x) => [x.status, x.kind, x.project, x.requests, x.skills[0].name, x.cost]);
+    assert.deepStrictEqual(r, [['done', 'skills', '/home/user/sample-app', 2, 'sample', 0.02], ['done', 'skills', '/home/user/sample-api', 1, 'api-docs', 0]]);
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 
@@ -150,6 +172,18 @@ test('Automation: a rule set in minutes runs after that many minutes', async () 
     assert.strictEqual(s.calls.length, 1);
     assert.match(s.calls[0].prompt, /지난 10분 동안/);
     assert.strictEqual(s.results.list()[0].minutes, 10);
+  } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
+});
+
+test('Automation: a rule with its folder and no 대화 기록 runs the instruction there, talked or not', async () => {
+  const now = { t: Date.parse('2026-11-27T00:00:00Z') };
+  const s = setup({ now, action: { preset: '', history: false, dir: '/home/user/sample-app', text: '테스트 돌려서 정리해줘', tools: 'all' } });
+  try {
+    s.auto.run = async (o) => { s.calls.push(o); return { text: '모두 통과', cost: 0.01 }; };
+    assert.strictEqual(s.auto.runNow('t'), true);
+    await settle();
+    assert.deepStrictEqual(s.calls.map((c) => [c.cwd, c.prompt, c.tools, c.addDirs]), [['/home/user/sample-app', '테스트 돌려서 정리해줘', 'all', []]]);
+    assert.deepStrictEqual([s.results.list()[0].text, s.results.list()[0].requests], ['모두 통과', 0]);
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 

@@ -110,7 +110,7 @@ test('rules: what the page sends is checked', () => {
   const c = compile({ id: 1, enabled: 'yes', event: 'pre', cond: { kind: 'eval', value: 'x' }, action: { kind: 'ask', send: 1 }, freq: 'often' });
   assert.deepStrictEqual(c, {
     id: '', name: '', enabled: false, event: 'pre', minutes: 720, cond: { kind: 'none', value: 'x' }, terminals: null, agent: null,
-    action: { kind: 'ask', text: '', target: null, send: false, preset: '', tools: 'read' }, freq: 'every',
+    action: { kind: 'ask', text: '', target: null, send: false, preset: '', tools: 'read', dir: '', distro: null, history: true }, freq: 'every',
   });
   // A timer rule keeps its minutes within 1 minute..7 days and a known
   // preset only; a rule saved with hours (`every`) keeps its period.
@@ -259,5 +259,7 @@ test('rules: an agent scope follows the agent, in any terminal, and its subagent
   assert.deepStrictEqual(RuleLogic.describeParts({ ...rule({ event: 'pre' }), cond: { kind: 'regex', value: 'x', label: '비밀 파일' }, scope: { kind: 'group', id: 'g' } }, () => '백엔드'),
     { when: ['실행 전', '비밀 파일', '그룹 백엔드'], what: 'Claude에게 시키기' });
   assert.deepStrictEqual(RuleLogic.describeParts({ event: 'timer', minutes: 90, action: { kind: 'agent', preset: 'skills' } }),
-    { when: ['1시간 30분마다', '프로젝트마다'], what: '추천 스킬 찾기' });
+    { when: ['1시간 30분마다', '대화 기록 포함'], what: '추천 스킬 찾기' });
+  assert.deepStrictEqual(RuleLogic.describeParts({ event: 'timer', minutes: 60, action: { kind: 'agent', history: false, dir: '/home/user/sample-app' } }),
+    { when: ['1시간마다', 'sample-app'], what: '새 Claude에게 시키기' });
 });

@@ -4,10 +4,10 @@
 // 자동화 결과 tab they write to.
 //
 // Every `minutes`, and once at start for a run missed while the app was
-// closed, a timer rule runs Claude in the background (`claude -p`, no tools
-// granted) once for each project that has Claude conversations in the period.
-// Its input is the requests the user typed there, read from Claude Code's
-// conversation files (<claude dir>/projects/*/*.jsonl; the fields used were
+// closed, a timer rule starts one Claude in the background (`claude -p`) in
+// the rule's folder, or where the conversations were, or the home folder.
+// With 대화 기록 on, it is also given the requests the user typed in the
+// period, grouped by project, read from Claude Code's conversation files (<claude dir>/projects/*/*.jsonl; the fields used were
 // read from files of Claude Code 2.1.332 and are not documented, so every one
 // is optional). What Claude answers is kept as a result; results and the time
 // of each rule's last run live in the app's data folder.
@@ -155,7 +155,7 @@ async function readRequests(claudeDir, since) {
 // Skill names found for a project: its .claude/skills and the user's.
 function skillNames(projectHost, claudeDir) {
   const names = new Set();
-  for (const dir of [projectHost && path.join(projectHost, '.claude', 'skills'), path.join(claudeDir, 'skills')]) {
+  for (const dir of [projectHost && path.join(projectHost, '.claude', 'skills'), claudeDir && path.join(claudeDir, 'skills')]) {
     if (!dir) continue;
     try { for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) names.add(e.name); } catch { /* none */ }
   }
@@ -168,31 +168,43 @@ const stamp = (t) => {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-// What the agent is given: the rule's text (its {project}, {period}, {hours},
-// {skills} filled), the requests of the period, and for a preset the form of
-// the answer.
-function buildPrompt(rule, { project, minutes, skills, requests }) {
+// What the Claude is given: the rule's text ({project}: its folder, {period},
+// {hours}, {skills} filled), with 대화 기록 the requests of the period by
+// project (newest kept when there are too many), and for a preset the form
+// of the answer.
+function buildPrompt(rule, { project, minutes, skills, projects = null }) {
   const head = RuleLogic.fillText(rule.action.text || '', { project, period: RuleLogic.periodText(minutes), hours: String(Math.max(1, Math.round(minutes / 60))), skills: skills.length ? skills.join(', ') : '없음' }).trim();
-  let history = '';
-  for (const r of requests.slice().reverse()) { // newest first, so the cap drops the oldest
-    const one = r.text.replace(/\s+/g, ' ').slice(0, MAX_PROMPT);
-    const line = `- [${stamp(r.at)}] ${one}\n`;
-    if (history.length + line.length > MAX_HISTORY) break;
-    history = line + history;
+  const parts = [head];
+  if (projects) {
+    const all = projects.flatMap((p, i) => p.requests.map((r) => ({ ...r, i }))).sort((a, b) => b.at - a.at);
+    const kept = projects.map(() => []);
+    let size = 0;
+    for (const r of all) {
+      const line = `- [${stamp(r.at)}] ${r.text.replace(/\s+/g, ' ').slice(0, MAX_PROMPT)}`;
+      if (size + line.length > MAX_HISTORY) break;
+      size += line.length + 1;
+      kept[r.i].unshift(line);
+    }
+    parts.push(`## 요청 기록 (프로젝트 ${projects.length}개, 요청 ${all.length}개)`);
+    if (!projects.length) parts.push('이 기간에 Claude 대화가 없습니다.');
+    projects.forEach((p, i) => {
+      if (!kept[i].length) return;
+      parts.push(`### ${p.project} (이미 있는 스킬: ${p.skills.length ? p.skills.join(', ') : '없음'})\n${kept[i].join('\n')}`);
+    });
   }
-  const parts = [head, `## 요청 기록 (${requests.length}개)`, history.trim()];
   if (rule.action.preset === 'skills') {
     parts.push([
       '## 답 형식',
-      '도구를 쓰지 말고, 다른 말 없이 아래 형식의 JSON 하나만 출력한다. 추천이 없으면 "skills": [].',
-      '{"skills": [{"name": "kebab-case 이름", "title": "한 줄 제목", "why": "스킬로 만들면 좋은 이유", "evidence": ["근거가 된 요청을 정리한 문장"], "count": 되풀이된 횟수}]}',
+      '필요하면 프로젝트 파일을 읽어 봐도 된다. 마지막에 다른 말 없이 아래 형식의 JSON 하나만 출력한다. "project"는 위 ### 제목의 경로 그대로 쓴다. 추천이 없는 프로젝트는 넣지 않고, 하나도 없으면 "projects": [].',
+      '{"projects": [{"project": "프로젝트 경로", "skills": [{"name": "kebab-case 이름", "title": "한 줄 제목", "why": "스킬로 만들면 좋은 이유", "evidence": ["근거가 된 요청을 정리한 문장"], "count": 되풀이된 횟수}]}]}',
     ].join('\n'));
   }
   return parts.filter(Boolean).join('\n\n');
 }
 
-// The recommendations in the agent's answer, or null when there are none to
-// read (the answer is then kept as text).
+// The recommendations in the answer by project, [{ project, skills }], or
+// null when there are none to read (the answer is then kept as text). An
+// answer in the earlier form ({ skills }) has no project.
 function parseSkills(text) {
   const s = String(text || '');
   const a = s.indexOf('{');
@@ -200,9 +212,15 @@ function parseSkills(text) {
   if (a < 0 || b <= a) return null;
   let data;
   try { data = JSON.parse(s.slice(a, b + 1)); } catch { return null; }
-  if (!data || !Array.isArray(data.skills)) return null;
+  if (data && Array.isArray(data.skills)) return [{ project: null, skills: skillList(data.skills) }];
+  if (!data || !Array.isArray(data.projects)) return null;
+  return data.projects.filter((p) => p && typeof p.project === 'string' && Array.isArray(p.skills))
+    .slice(0, 50).map((p) => ({ project: p.project.slice(0, 1000), skills: skillList(p.skills) }));
+}
+
+function skillList(list) {
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-  return data.skills.slice(0, 10).map((x) => ({
+  return list.slice(0, 10).map((x) => ({
     name: str(x && x.name, 64).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'skill',
     title: str(x && x.title, 120),
     why: str(x && x.why, 600),
@@ -226,10 +244,12 @@ const TOOL_ARGS = {
   all: ['--max-turns', '30', '--tools', 'default', '--permission-mode', 'bypassPermissions'],
 };
 
-function runClaude({ prompt, cwd, distro = null, tools = 'none', platform = process.platform, spawnFn = spawn, timeout = RUN_TIMEOUT }) {
+function runClaude({ prompt, cwd, distro = null, tools = 'none', addDirs = [], platform = process.platform, spawnFn = spawn, timeout = RUN_TIMEOUT }) {
   // --no-session-persistence: the run is not saved as a conversation, so it is
   // not read back as the user's requests next time or listed by --resume.
-  const args = ['-p', '--output-format', 'json', ...(TOOL_ARGS[tools] || TOOL_ARGS.none), '--no-session-persistence'];
+  // --add-dir: the projects whose requests it was given, readable too.
+  const args = ['-p', '--output-format', 'json', ...(TOOL_ARGS[tools] || TOOL_ARGS.none), '--no-session-persistence',
+    ...addDirs.filter((d) => d && d !== cwd).flatMap((d) => ['--add-dir', d])];
   let cmd = 'claude';
   let argv = args;
   const opts = { cwd: distro ? undefined : cwd, env: { ...process.env, OMNI_AUTOMATION: '1' }, windowsHide: true };
@@ -339,27 +359,61 @@ class Automation {
     this.last[rule.id] = now;
     this.saveState();
     try {
-      const jobs = [];
-      for (const { dir, distro } of this.claudeDirs()) {
-        for (const [cwd, requests] of await readRequests(dir, since)) {
-          const host = distro ? wslToWindows(cwd, distro) || cwd : cwd;
-          jobs.push({ cwd, distro, host, claudeDir: dir, requests });
+      const a = rule.action;
+      const envs = this.claudeDirs(); // [{ dir, distro, home }]: the host, then WSL distros
+      const envKey = (distro) => distro || '';
+      // With 대화 기록: the requests of the period, by environment and project.
+      const talked = new Map(); // env key -> [{ project, host, requests }]
+      if (a.history) {
+        for (const env of envs) {
+          for (const [cwd, requests] of await readRequests(env.dir, since)) {
+            const host = env.distro ? wslToWindows(cwd, env.distro) || cwd : cwd;
+            if (!talked.has(envKey(env.distro))) talked.set(envKey(env.distro), []);
+            talked.get(envKey(env.distro)).push({ project: cwd, host, requests });
+          }
         }
       }
-      if (!jobs.length) {
+      // One Claude: in the rule's folder, else where the conversations were
+      // (one per environment: Windows and WSL cannot share one), else at
+      // home where Claude has been used.
+      const envOf = (distro) => envs.find((e) => envKey(e.distro) === envKey(distro)) || { dir: null, distro: distro || null, home: null };
+      let jobs;
+      if (a.dir) jobs = [{ env: envOf(a.distro), cwd: a.dir, projects: talked.get(envKey(a.distro)) || [] }];
+      else if (talked.size) jobs = [...talked].map(([key, projects]) => ({ env: envOf(key), cwd: envOf(key).home, projects }));
+      else {
+        const env = envs.find((e) => e.dir && fs.existsSync(e.dir)) || envs[0];
+        jobs = [{ env, cwd: env.home, projects: [] }];
+      }
+      if (a.preset === 'skills' && !talked.size) {
         if (manual) this.results.add({ ruleId: rule.id, ruleName: rule.name, kind: 'note', text: `지난 ${period} 동안 Claude 대화 기록이 없어 실행하지 않았습니다.` });
         return;
       }
       for (const job of jobs) {
-        const prompt = buildPrompt(rule, { project: job.cwd, minutes, skills: skillNames(job.host, job.claudeDir), requests: job.requests });
+        const projects = a.history ? job.projects.map((p) => ({ project: p.project, skills: skillNames(p.host, null), requests: p.requests })) : null;
+        const prompt = buildPrompt(rule, { project: job.cwd || '', minutes, skills: skillNames(null, job.env.dir), projects });
+        const count = job.projects.reduce((n, p) => n + p.requests.length, 0);
         const item = this.results.add({
-          ruleId: rule.id, ruleName: rule.name, project: job.cwd, distro: job.distro, status: 'running',
-          kind: rule.action.preset || 'text', requests: job.requests.length, minutes,
+          ruleId: rule.id, ruleName: rule.name, project: job.cwd || '', distro: job.env.distro, status: 'running',
+          kind: a.preset || 'text', requests: a.history ? count : 0, minutes,
         });
         try {
-          const { text, cost } = await this.run({ prompt, cwd: job.cwd, distro: job.distro, tools: rule.action.tools });
-          const skills = rule.action.preset === 'skills' ? parseSkills(text) : null;
-          this.results.update(item.id, { status: 'done', text: skills ? '' : text.slice(0, 20000), skills, cost });
+          const { text, cost } = await this.run({ prompt, cwd: job.cwd, distro: job.env.distro, tools: a.tools, addDirs: job.projects.map((p) => p.project) });
+          const found = a.preset === 'skills' ? parseSkills(text) : null;
+          if (!found) {
+            this.results.update(item.id, { status: 'done', text: text.slice(0, 20000), cost });
+          } else if (!found.length) {
+            this.results.update(item.id, { status: 'done', text: '', skills: [], cost });
+          } else {
+            // A card per project, as the 자동화 결과 tab shows them.
+            this.results.remove(item.id);
+            for (const [i, f] of [...found.entries()].reverse()) {
+              const p = job.projects.find((x) => x.project === f.project);
+              this.results.add({
+                ruleId: rule.id, ruleName: rule.name, project: f.project || job.cwd || '', distro: job.env.distro, status: 'done',
+                kind: 'skills', skills: f.skills, requests: p ? p.requests.length : count, minutes, cost: i === 0 ? cost : 0,
+              });
+            }
+          }
         } catch (err) {
           this.results.update(item.id, { status: 'failed', error: String(err.message || err).slice(0, 500) });
         }

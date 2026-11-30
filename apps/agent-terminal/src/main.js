@@ -45,11 +45,12 @@ function claudeDirs() {
   const before = seen.size;
   for (const w of manager ? manager.wslHomes() : []) seen.set(`${w.distro}|${w.home}`, w);
   if (seen.size !== before) { try { fs.writeFileSync(wslHomesFile(), JSON.stringify([...seen.values()])); } catch { /* next time */ } }
-  const dirs = [{ dir: claudeDir(), distro: null }];
+  const dirs = [{ dir: claudeDir(), distro: null, home: require('node:os').homedir() }];
   if (process.platform === 'win32') {
     for (const w of seen.values()) {
-      const dir = wslToWindows(`${String(w.home).replace(/\/$/, '')}/.claude`, w.distro);
-      if (dir) dirs.push({ dir, distro: w.distro });
+      const home = String(w.home).replace(/\/$/, '');
+      const dir = wslToWindows(`${home}/.claude`, w.distro);
+      if (dir) dirs.push({ dir, distro: w.distro, home });
     }
   }
   return dirs;
