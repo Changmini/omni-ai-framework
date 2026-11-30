@@ -317,6 +317,7 @@ body.resizing .terminals { pointer-events: none; }
 }
 .btn:hover { border-color: var(--muted); }
 .btn:active { transform: translateY(1px); }
+.btn:disabled, .btn:disabled:hover { opacity: .4; cursor: default; transform: none; }
 .new-terminal { width: 100%; margin-top: 8px; border-style: dashed; color: var(--muted); }
 .new-terminal:hover { color: var(--text); border-color: var(--accent); }
 .btn:focus-visible, .agent-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1007,6 +1008,9 @@ textarea.pp-in { resize: vertical; font-family: var(--mono); font-size: 12px; li
 .rl-check input { accent-color: var(--accent); margin: 0; }
 .rl-foot { display: flex; gap: 6px; align-items: center; }
 .rl-foot .pp-del { margin: 0 0 0 auto; }
+/* 확인 / 취소 of the editor, and a word when something is not saved yet. */
+.rl-savebar { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.rl-dirty { margin-right: auto; font-size: 11.5px; color: var(--busy); }
 .rl-test { list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .rl-test li { padding: 4px 0; border-top: 1px dashed var(--line); min-width: 0; }
 .rl-test-mark { display: inline-block; width: 18px; font-weight: 700; }

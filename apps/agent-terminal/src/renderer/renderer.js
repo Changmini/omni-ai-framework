@@ -2442,8 +2442,9 @@ const groupNameOf = (gid) => (groupById(gid) || {}).name || '?';
 // The whole list, built when the tab is shown.
 function renderRules() {
   ruleEls.clear();
-  rulesEls.list.replaceChildren(...rules.map(ruleItem));
-  rulesEls.empty.hidden = rules.length > 0;
+  const shown = ruleDraft && ruleDraft.isNew ? [...rules, ruleDraft.saved] : rules;
+  rulesEls.list.replaceChildren(...shown.map(ruleItem));
+  rulesEls.empty.hidden = shown.length > 0;
 }
 
 function ruleItem(r) {
@@ -2513,26 +2514,78 @@ function rulesLive() {
   if (rulesVisible()) for (const r of rules) ruleLive(r);
 }
 
-// Open a rule's editor (closing the one open), or close it.
-function openRule(id) {
-  const prev = ruleOpen;
-  ruleOpen = prev === id ? null : id;
-  for (const rid of new Set([prev, ruleOpen])) {
-    const li = rid && ruleEls.get(rid);
-    if (!li) continue;
-    const ed = li.querySelector(':scope > .rl-ed');
-    if (ed) ed.remove();
-    li.classList.toggle('open', rid === ruleOpen);
-    const r = rid === ruleOpen && rules.find((x) => x.id === rid);
-    if (r) li.append(ruleEditor(r));
+// The open rule is edited as a copy (ruleDraft) and saved only by 확인;
+// 취소, or closing it, drops the copy. A new rule is not in `rules` until
+// then. Terminals picked in the editor wait in `binds` the same way.
+let ruleDraft = null; // { id, saved, r, binds, isNew }
+const RULE_EDIT_KEYS = ['name', 'event', 'cond', 'scope', 'action', 'freq', 'minutes', 'every'];
+const editPart = (r) => JSON.stringify(RULE_EDIT_KEYS.map((k) => (r[k] === undefined ? null : r[k])));
+
+function draftOf(saved) {
+  if (!ruleDraft || ruleDraft.id !== saved.id) {
+    ruleDraft = { id: saved.id, saved, r: structuredClone(saved), binds: {}, isNew: !rules.includes(saved) };
   }
+  return ruleDraft;
 }
 
-// A new rule at the end of the list, opened.
-function addRule(r) {
-  rules.push(r);
+function draftDirty() {
+  const d = ruleDraft;
+  return Boolean(d) && (d.isNew || editPart(d.r) !== editPart(d.saved) || Object.keys(d.binds).length > 0);
+}
+
+// Close the open editor and drop its changes (an unsaved new rule goes
+// away). False when the person keeps the changes.
+function dropDraft(ask = true) {
+  if (!ruleOpen) return true;
+  if (ask && draftDirty() && !window.confirm('저장하지 않은 변경을 버릴까요?')) return false;
+  const d = ruleDraft;
+  const id = ruleOpen;
+  ruleDraft = null;
+  ruleOpen = null;
+  const li = ruleEls.get(id);
+  if (d && d.isNew) {
+    if (li) li.remove();
+    ruleEls.delete(id);
+    rulesEls.empty.hidden = rules.length > 0;
+  } else if (li) {
+    const ed = li.querySelector(':scope > .rl-ed');
+    if (ed) ed.remove();
+    li.classList.remove('open');
+  }
+  return true;
+}
+
+// 확인: the copy becomes the rule, then the editor closes.
+function saveDraft() {
+  const d = ruleDraft;
+  if (!d) return;
+  for (const k of RULE_EDIT_KEYS) {
+    if (d.r[k] !== undefined) d.saved[k] = structuredClone(d.r[k]);
+    else delete d.saved[k];
+  }
+  for (const [which, tid] of Object.entries(d.binds)) bindRule(d.saved, which, tid);
+  if (d.isNew) rules.push(d.saved);
+  ruleDraft = null;
+  ruleOpen = null;
   saveRules();
-  if (ruleOpen) openRule(ruleOpen); // close the open one
+  redrawRule(d.saved);
+}
+
+// Open a rule's editor (closing the one open), or close it.
+function openRule(id) {
+  const same = ruleOpen === id;
+  if (!dropDraft() || same) return;
+  const li = ruleEls.get(id);
+  const r = rules.find((x) => x.id === id);
+  if (!li || !r) return;
+  ruleOpen = id;
+  li.classList.add('open');
+  li.append(ruleEditor(r));
+}
+
+// A new rule at the end of the list, opened; kept only by 확인.
+function addRule(r) {
+  if (!dropDraft()) return;
   ruleOpen = r.id;
   const li = ruleItem(r);
   rulesEls.list.append(li);
@@ -2543,6 +2596,7 @@ function addRule(r) {
 function removeRule(r) {
   rules = rules.filter((x) => x !== r);
   if (ruleOpen === r.id) ruleOpen = null;
+  if (ruleDraft && ruleDraft.id === r.id) ruleDraft = null;
   saveRules();
   const li = ruleEls.get(r.id);
   if (li) li.remove();
@@ -2566,9 +2620,30 @@ function ruleSentence(r, el) {
   return el;
 }
 
-function ruleEditor(r) {
+function ruleEditor(saved) {
+  const d = draftOf(saved);
+  const r = d.r;
   const ed = h('div', 'rl-ed');
-  const changed = (redraw) => { saveRules(); if (redraw) redrawRule(r); else ruleLive(r); };
+  // 확인 / 취소 at the bottom; 확인 only once something changed.
+  const ok = h('button', 'btn primary', '확인');
+  ok.type = 'button';
+  ok.addEventListener('click', saveDraft);
+  const cancel = h('button', 'btn', '취소');
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => dropDraft(false));
+  const dirtyNote = h('span', 'rl-dirty hint');
+  const showSave = () => {
+    const dirty = draftDirty();
+    ok.disabled = !dirty;
+    dirtyNote.textContent = d.isNew ? '새 규칙: 확인을 눌러야 추가됩니다' : dirty ? '저장하지 않은 변경이 있습니다' : '';
+  };
+  const saveBar = h('div', 'rl-savebar');
+  saveBar.append(dirtyNote, cancel, ok);
+  showSave();
+  ed.saveBar = saveBar;
+  // A change of the rule's shape (event, condition kind, action) draws the
+  // editor again from the copy.
+  const changed = (redraw) => { if (redraw) ed.replaceWith(ruleEditor(saved)); else showSave(); };
   const field = (label, ...els) => { const l = h('div', 'rl-field'); l.append(h('span', 'rl-k', label), ...els); return l; };
   const select = (options, value, onChange) => {
     const s = document.createElement('select');
@@ -2614,7 +2689,7 @@ function ruleEditor(r) {
   };
   when.replaceChildren(group('훅 — Claude가 보낼 때', RuleLogic.HOOK_EVENTS), group('스케줄 — 앱 시계', ['timer']));
   when.value = r.event;
-  if (r.event === 'timer') return timerEditor(r, ed, { name, when, field, select, changed });
+  if (r.event === 'timer') return timerEditor(r, ed, { name, when, field, select, changed, saved, d });
 
   // 조건: none / text / regex, and the text when there is one.
   const condKinds = [['none', '없음'], ['text', '글 포함'], ['regex', '정규식']];
@@ -2641,13 +2716,14 @@ function ruleEditor(r) {
   // with none open by it (`n:<name>`).
   const terminalOpts = (prefix, which, name) => {
     const opts = [...agents].map(([id, a]) => [`t:${id}`, `${prefix}${displayName(a.info)}`]);
-    const now = ruleTerminals(r, which, name)[0];
+    const b = which in d.binds ? d.binds[which] : (ruleBind[r.id] || {})[which];
+    const now = agents.has(b) ? b : name ? terminalsNamed(name)[0] : undefined;
     if (name && !now) opts.push([`n:${name}`, `${prefix}${name} (닫힘)`]);
     if (!name && !now) opts.push(['n:', `${prefix}(고르세요)`]);
     return [opts, now ? `t:${now}` : `n:${name || ''}`];
   };
   const pickTerminal = (v, which, setName) => {
-    if (v.startsWith('t:') && agents.has(v.slice(2))) { bindRule(r, which, v.slice(2)); setName(displayName(agents.get(v.slice(2)).info)); } else setName(v.slice(2));
+    if (v.startsWith('t:') && agents.has(v.slice(2))) { d.binds[which] = v.slice(2); setName(displayName(agents.get(v.slice(2)).info)); } else { d.binds[which] = null; setName(v.slice(2)); }
   };
 
   // 어디서: every terminal, a group, one terminal, or an agent.
@@ -2732,19 +2808,19 @@ function ruleEditor(r) {
   const del = Icons.label(h('button', 'btn pp-del ic-btn'), 'trash', '삭제');
   del.type = 'button';
   del.addEventListener('click', () => {
-    if (!window.confirm(`규칙 "${r.name}"을(를) 삭제할까요?`)) return;
-    removeRule(r);
+    if (!window.confirm(`규칙 "${saved.name}"을(를) 삭제할까요?`)) return;
+    removeRule(saved);
   });
   const foot = h('div', 'rl-foot');
   foot.append(test, del);
-  ed.append(...parts, foot, out);
+  ed.append(...parts, foot, out, ed.saveBar);
   return ed;
 }
 
 // The editor of a timer rule: how often, which job, what the agent is told,
 // and its last run. No condition, scope or 시험: it runs once per project
 // with Claude conversations in the period (src/automation.js).
-function timerEditor(r, ed, { name, when, field, select, changed }) {
+function timerEditor(r, ed, { name, when, field, select, changed, saved, d }) {
   // How often: hours and minutes (1 minute to 7 days).
   const num = (max, label) => {
     const el = h('input', 'pp-in rl-every');
@@ -2763,7 +2839,6 @@ function timerEditor(r, ed, { name, when, field, select, changed }) {
     delete r.every;
     showEvery();
     changed();
-    ed.showRun();
   };
   hrs.addEventListener('change', setEvery);
   mins.addEventListener('change', setEvery);
@@ -2780,13 +2855,14 @@ function timerEditor(r, ed, { name, when, field, select, changed }) {
   const status = h('div', 'rl-note');
   const run = Icons.label(h('button', 'btn ic-btn'), 'play', '지금 실행');
   run.type = 'button';
-  // Last and next run, and whether 지금 실행 can run: updated in place.
+  // Last and next run of the saved rule, and whether 지금 실행 can run:
+  // updated in place.
   ed.showRun = () => {
     const st = autoState[r.id] || {};
     status.textContent = st.running ? '실행 중…'
-      : st.last ? `마지막 실행 ${dayClock(st.last)} · 다음 ${dayClock(st.last + RuleLogic.everyMinutes(r) * 60e3)}` : '아직 실행 전';
-    run.disabled = Boolean(st.running) || !r.enabled;
-    run.title = r.enabled ? '기다리지 않고 지금 한 번 실행' : '켜진 규칙만 실행';
+      : st.last ? `마지막 실행 ${dayClock(st.last)} · 다음 ${dayClock(st.last + RuleLogic.everyMinutes(saved) * 60e3)}` : '아직 실행 전';
+    run.disabled = Boolean(st.running) || !saved.enabled || d.isNew;
+    run.title = d.isNew ? '확인을 누른 뒤 실행' : saved.enabled ? '기다리지 않고 지금 한 번 실행 (저장된 설정으로)' : '켜진 규칙만 실행';
   };
   ed.showRun();
   run.addEventListener('click', async () => {
@@ -2796,8 +2872,8 @@ function timerEditor(r, ed, { name, when, field, select, changed }) {
   const del = Icons.label(h('button', 'btn pp-del ic-btn'), 'trash', '삭제');
   del.type = 'button';
   del.addEventListener('click', () => {
-    if (!window.confirm(`규칙 "${r.name}"을(를) 삭제할까요?`)) return;
-    removeRule(r);
+    if (!window.confirm(`규칙 "${saved.name}"을(를) 삭제할까요?`)) return;
+    removeRule(saved);
   });
   const foot = h('div', 'rl-foot');
   foot.append(run, del);
@@ -2806,8 +2882,8 @@ function timerEditor(r, ed, { name, when, field, select, changed }) {
     field('언제', rulePick('timer', when), (() => { const row = h('div', 'rl-inline'); row.append(hrs, h('span', 'rl-unit', '시간'), mins, h('span', 'rl-unit', '분마다')); return row; })()),
     field('무엇을', rulePick('agent', job)),
     field('지시', text, varsHelp(RuleLogic.TIMER_VAR_HELP)),
-    h('div', 'rl-note', '앱이 켜져 있는 동안 프로젝트마다 Claude를 따로 한 번씩 실행합니다. 실행마다 사용량이 듭니다. 결과는 자동화 결과 탭에 쌓입니다.'),
-    status, foot,
+    h('div', 'rl-note', 'Claude를 새로 띄워 작업합니다.'),
+    status, foot, ed.saveBar,
   );
   return ed;
 }
