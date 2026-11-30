@@ -2669,12 +2669,14 @@ function ruleEditor(saved) {
     const wasTimer = r.event === 'timer';
     r.event = v;
     if (v === 'timer') {
-      // A timer runs an agent, by default the skill search, every 12 hours.
+      // A timer starts a new Claude, every 12 hours unless set.
       r.minutes = RuleLogic.everyMinutes(r);
       delete r.every;
       r.cond = { kind: 'none', value: '' };
       r.scope = { kind: 'all' };
-      r.action = { kind: 'agent', preset: 'skills', text: RuleLogic.SKILLS_PROMPT };
+      r.action = { kind: 'agent', preset: '', tools: r.action.tools || 'read', text: r.action.kind === 'agent' ? r.action.text || '' : '' };
+    } else if (wasTimer) {
+      r.action = { kind: 'agent', tools: r.action.tools || 'read', text: '' };
     } else if (!RuleLogic.ACTIONS[r.action.kind].events.includes(v)) {
       r.action = { kind: Object.keys(RuleLogic.ACTIONS).find((k) => RuleLogic.ACTIONS[k].events.includes(v)), text: wasTimer ? '' : r.action.text || '' };
     }
@@ -2752,13 +2754,30 @@ function ruleEditor(saved) {
   }
 
   // 무엇을, and what it needs.
-  const what = select(Object.entries(RuleLogic.ACTIONS).filter(([, a]) => a.events.includes(r.event)).map(([k, a]) => [k, a.label]), r.action.kind, (v) => {
+  // Have Claude do it (this one or a new one), or let the app do it. One that
+  // does not go with this 언제 stays in the list, greyed, with why.
+  const what = select([], r.action.kind, (v) => {
     r.action = { ...r.action, kind: v };
+    if (v === 'agent' && !r.action.tools) r.action.tools = 'read';
     changed(true);
   });
+  const whatGroup = (label, group) => {
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const [k, a] of Object.entries(RuleLogic.ACTIONS).filter(([, x]) => x.group === group)) {
+      const fits = a.events.includes(r.event);
+      const o = new Option(fits ? a.label : `${a.label} (${a.only || '이 순간엔 안 됨'})`, k);
+      o.disabled = !fits;
+      g.append(o);
+    }
+    return g;
+  };
+  what.replaceChildren(whatGroup('Claude에게 시키기', 'claude'), whatGroup('앱 기능', 'app'));
+  what.value = r.action.kind;
   const scopeIcon = { all: 'all', group: 'group', terminal: 'terminal', agent: 'agent' }[r.scope.kind] || 'all';
   whereParts[0] = rulePick(scopeIcon, where);
-  const parts = [field('이름', name), field('언제', rulePick(RuleLogic.EVENTS[r.event].icon, when)), field('조건', seg, condValue, condHint), field('어디서', ...whereParts), field('무엇을', rulePick(RuleLogic.ACTIONS[r.action.kind].icon, what))];
+  const parts = [field('이름', name), field('언제', rulePick(RuleLogic.EVENTS[r.event].icon, when)), field('조건', seg, condValue, condHint), field('어디서', ...whereParts),
+    field('무엇을', rulePick(RuleLogic.ACTIONS[r.action.kind].icon, what), h('div', 'rl-note', RuleLogic.ACTIONS[r.action.kind].desc))];
   const kind = r.action.kind;
   if (kind === 'fill') {
     const [opts, val] = terminalOpts('', 'target', r.action.target);
@@ -2773,16 +2792,17 @@ function ruleEditor(saved) {
       ? `자동 ${MAX_AUTO_CHAIN}번 연속 뒤엔 넣기만`
       : 'Enter는 직접')));
   }
-  if (['context', 'block', 'ask', 'fill', 'result'].includes(kind)) {
+  if (['context', 'agent', 'block', 'ask', 'fill', 'result'].includes(kind)) {
     const text = document.createElement('textarea');
     text.className = 'pp-in';
     text.rows = 3;
     text.value = r.action.text || '';
-    text.placeholder = kind === 'context' ? 'Claude에게 붙일 글' : kind === 'fill' ? '넣을 글' : kind === 'result' ? '자동화 결과 탭에 남길 글' : 'Claude에게 보일 이유';
+    const claude = kind === 'context' || kind === 'agent';
+    text.placeholder = claude ? 'Claude에게 시킬 일' : kind === 'fill' ? '넣을 글' : kind === 'result' ? '자동화 결과 탭에 남길 글' : 'Claude에게 보일 이유';
     text.addEventListener('input', () => { r.action.text = text.value; changed(); });
-    parts.push(field(kind === 'context' ? '붙일 글' : kind === 'fill' ? '넣을 글' : kind === 'result' ? '남길 글' : '이유', text, varsHelp(RuleLogic.VAR_HELP)));
+    parts.push(field(claude ? '지시' : kind === 'fill' ? '넣을 글' : kind === 'result' ? '남길 글' : '이유', text, varsHelp(RuleLogic.VAR_HELP)));
   }
-  if (kind === 'pipeline') parts.push(h('div', 'rl-note', '연결된 노드와 앞뒤 노드'));
+  if (kind === 'agent') parts.push(toolsField(r, field, select, changed));
   if (kind !== 'block' && kind !== 'ask') {
     parts.push(field('빈도', select(Object.entries(RuleLogic.FREQS), r.freq, (v) => { r.freq = v; changed(true); })));
   }
@@ -2842,15 +2862,11 @@ function timerEditor(r, ed, { name, when, field, select, changed, saved, d }) {
   };
   hrs.addEventListener('change', setEvery);
   mins.addEventListener('change', setEvery);
-  const job = select([...Object.entries(RuleLogic.PRESETS).map(([k, p]) => [k, p.label]), ['', '직접 지시']], r.action.preset || '', (v) => {
-    r.action = { kind: 'agent', preset: v, text: v === 'skills' ? RuleLogic.SKILLS_PROMPT : r.action.text || '' };
-    changed(true);
-  });
   const text = document.createElement('textarea');
   text.className = 'pp-in';
   text.rows = 6;
   text.value = r.action.text || '';
-  text.placeholder = '에이전트에게 줄 지시. 지난 기간의 요청 기록은 앱이 뒤에 붙입니다.';
+  text.placeholder = 'Claude에게 시킬 일. 지난 대화의 요청 기록은 앱이 뒤에 붙입니다.';
   text.addEventListener('input', () => { r.action.text = text.value; changed(); });
   const status = h('div', 'rl-note');
   const run = Icons.label(h('button', 'btn ic-btn'), 'play', '지금 실행');
@@ -2880,9 +2896,10 @@ function timerEditor(r, ed, { name, when, field, select, changed, saved, d }) {
   ed.append(
     field('이름', name),
     field('언제', rulePick('timer', when), (() => { const row = h('div', 'rl-inline'); row.append(hrs, h('span', 'rl-unit', '시간'), mins, h('span', 'rl-unit', '분마다')); return row; })()),
-    field('무엇을', rulePick('agent', job)),
+    field('무엇을', rulePick('agent', h('div', 'rl-fixed', RuleLogic.ACTIONS.agent.label)),
+      h('div', 'rl-note', r.action.preset === 'skills' ? 'Claude를 새로 띄워 작업합니다. 답은 추천 스킬 카드로 보여 줍니다.' : 'Claude를 새로 띄워 작업합니다.')),
     field('지시', text, varsHelp(RuleLogic.TIMER_VAR_HELP)),
-    h('div', 'rl-note', 'Claude를 새로 띄워 작업합니다.'),
+    toolsField(r, field, select, changed),
     status, foot, ed.saveBar,
   );
   return ed;
@@ -2893,6 +2910,15 @@ const dayClock = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d
 let autoState = {};
 api.automationState().then((s) => { autoState = s || {}; rulesLive(); }).catch(() => {});
 api.onAutomationState((s) => { autoState = s || {}; rulesLive(); });
+
+// What a started Claude may use: read and search, or also edit and run.
+function toolsField(r, field, select, changed) {
+  const s = select(Object.entries(RuleLogic.TOOLS), r.action.tools || 'read', (v) => { r.action.tools = v; changed(true); });
+  const note = h('div', `rl-note${r.action.tools === 'all' ? ' bad' : ''}`, r.action.tools === 'all'
+    ? '사람 확인 없이 파일을 고치고 명령을 실행합니다.'
+    : '프로젝트 파일을 읽고 찾기만 합니다.');
+  return field('도구', s, note);
+}
 
 // The {} 값 button under a rule's text: opens the list of {names} the app
 // fills in that text and what each becomes.
@@ -2933,7 +2959,15 @@ const RULE_SUBJECT = {
   compact: '조건 없음',
 };
 
-rulesEls.add.addEventListener('click', () => addRule(newRule()));
+// 규칙: first the kind, a hook (Claude does something) or a schedule.
+const NEW_TIMER = { name: '새 스케줄 규칙', event: 'timer', minutes: 720, cond: { kind: 'none', value: '' }, scope: { kind: 'all' }, action: { kind: 'agent', preset: '', tools: 'read', text: '' }, freq: 'every' };
+rulesEls.add.addEventListener('click', () => {
+  const b = rulesEls.add.getBoundingClientRect();
+  openMenu(b.left, b.bottom + 2, [
+    { label: '훅 — Claude가 무언가 할 때', icon: 'prompt', action: () => addRule(newRule()) },
+    { label: '스케줄 — 정해진 간격마다', icon: 'timer', action: () => addRule(newRule(NEW_TIMER)) },
+  ]);
+});
 rulesEls.templates.addEventListener('click', () => {
   const b = rulesEls.templates.getBoundingClientRect();
   const add = (t) => addRule(newRule(t));

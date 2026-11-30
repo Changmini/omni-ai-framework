@@ -218,10 +218,18 @@ function parseSkills(text) {
 // No tools at all (`--tools ""`, Claude Code 2.1.332): it only reads the
 // prompt and answers. The app's hooks are not
 // added (that is the terminals' wrapper), so nothing reports back to the app.
-function runClaude({ prompt, cwd, distro = null, platform = process.platform, spawnFn = spawn, timeout = RUN_TIMEOUT }) {
+// The tools a started Claude gets (the rule's choice): read and search the
+// project, or also edit files and run commands without asking anyone.
+const TOOL_ARGS = {
+  none: ['--max-turns', '3', '--tools', ''],
+  read: ['--max-turns', '30', '--tools', 'Read,Grep,Glob'],
+  all: ['--max-turns', '30', '--tools', 'default', '--permission-mode', 'bypassPermissions'],
+};
+
+function runClaude({ prompt, cwd, distro = null, tools = 'none', platform = process.platform, spawnFn = spawn, timeout = RUN_TIMEOUT }) {
   // --no-session-persistence: the run is not saved as a conversation, so it is
   // not read back as the user's requests next time or listed by --resume.
-  const args = ['-p', '--output-format', 'json', '--max-turns', '3', '--tools', '', '--no-session-persistence'];
+  const args = ['-p', '--output-format', 'json', ...(TOOL_ARGS[tools] || TOOL_ARGS.none), '--no-session-persistence'];
   let cmd = 'claude';
   let argv = args;
   const opts = { cwd: distro ? undefined : cwd, env: { ...process.env, OMNI_AUTOMATION: '1' }, windowsHide: true };
@@ -349,7 +357,7 @@ class Automation {
           kind: rule.action.preset || 'text', requests: job.requests.length, minutes,
         });
         try {
-          const { text, cost } = await this.run({ prompt, cwd: job.cwd, distro: job.distro });
+          const { text, cost } = await this.run({ prompt, cwd: job.cwd, distro: job.distro, tools: rule.action.tools });
           const skills = rule.action.preset === 'skills' ? parseSkills(text) : null;
           this.results.update(item.id, { status: 'done', text: skills ? '' : text.slice(0, 20000), skills, cost });
         } catch (err) {
@@ -360,6 +368,23 @@ class Automation {
       this.busy.delete(rule.id);
       this.emit(this.state());
     }
+  }
+
+  async runHook({ ruleId, ruleName, text, tools, terminal, cwd, distro }) {
+    // A hook rule's `agent` action: a Claude in the terminal's folder, one at a
+    // time per rule (a rule on every tool call would start one per call).
+    if (!cwd || this.busy.has(ruleId)) return false;
+    this.busy.add(ruleId);
+    const item = this.results.add({ ruleId, ruleName, project: cwd, distro, terminal, status: 'running', kind: 'text' });
+    try {
+      const { text: out, cost } = await this.run({ prompt: text, cwd, distro, tools });
+      this.results.update(item.id, { status: 'done', text: out.slice(0, 20000), cost });
+    } catch (err) {
+      this.results.update(item.id, { status: 'failed', error: String(err.message || err).slice(0, 500) });
+    } finally {
+      this.busy.delete(ruleId);
+    }
+    return true;
   }
 }
 

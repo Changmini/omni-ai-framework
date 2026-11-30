@@ -153,6 +153,23 @@ test('Automation: a rule set in minutes runs after that many minutes', async () 
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 
+test('Automation: a hook rule starts one Claude at a time and keeps its answer', async () => {
+  const now = { t: Date.parse('2026-11-27T00:00:00Z') };
+  const s = setup({ now });
+  try {
+    let release;
+    s.auto.run = (o) => { s.calls.push(o); return new Promise((res) => { release = () => res({ text: '검토 끝', cost: 0.01 }); }); };
+    const job = { ruleId: 'h', ruleName: '검토', text: '검토해줘', tools: 'read', terminal: 'sample-app', cwd: '/home/user/sample-app', distro: null };
+    const first = s.auto.runHook(job);
+    assert.strictEqual(await s.auto.runHook(job), false, 'busy: not a second one');
+    release();
+    assert.strictEqual(await first, true);
+    assert.deepStrictEqual(s.calls.map((c) => [c.prompt, c.cwd, c.tools]), [['검토해줘', '/home/user/sample-app', 'read']]);
+    const item = s.results.list()[0];
+    assert.deepStrictEqual([item.status, item.text, item.terminal, item.project], ['done', '검토 끝', 'sample-app', '/home/user/sample-app']);
+  } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
+});
+
 test('Automation: a run missed while the app was closed happens once at start', async () => {
   const now = { t: Date.parse('2026-11-27T00:00:00Z') };
   const s = setup({ now, requestsAt: [now.t + HOUR] });
@@ -201,7 +218,7 @@ function fakeSpawn(stdout, code = 0) {
   return { fn, calls };
 }
 
-test('runClaude: prompt on stdin, no tools, WSL through wsl.exe, the result read', async () => {
+test('runClaude: prompt on stdin, the tools asked for, WSL through wsl.exe, the result read', async () => {
   const ok = fakeSpawn('{"type":"result","is_error":false,"result":"답","total_cost_usd":0.01}\n');
   const r = await runClaude({ prompt: '질문', cwd: '/home/user/sample-app', platform: 'linux', spawnFn: ok.fn });
   assert.deepStrictEqual(r, { text: '답', cost: 0.01 });
@@ -211,6 +228,13 @@ test('runClaude: prompt on stdin, no tools, WSL through wsl.exe, the result read
   assert.strictEqual(c.opts.cwd, '/home/user/sample-app');
   assert.strictEqual(c.input(), '질문');
   assert.strictEqual(c.opts.env.OMNI_AUTOMATION, '1');
+  // Read-only tools, or everything without asking.
+  const ro = fakeSpawn('{"type":"result","is_error":false,"result":"x"}');
+  await runClaude({ prompt: 'q', cwd: '/p', tools: 'read', platform: 'linux', spawnFn: ro.fn });
+  assert.deepStrictEqual(ro.calls[0].args.slice(3, 7), ['--max-turns', '30', '--tools', 'Read,Grep,Glob']);
+  const all = fakeSpawn('{"type":"result","is_error":false,"result":"x"}');
+  await runClaude({ prompt: 'q', cwd: '/p', tools: 'all', platform: 'linux', spawnFn: all.fn });
+  assert.deepStrictEqual(all.calls[0].args.slice(5, 9), ['--tools', 'default', '--permission-mode', 'bypassPermissions']);
 
   const wsl = fakeSpawn('{"type":"result","is_error":false,"result":"x"}');
   await runClaude({ prompt: 'q', cwd: '/home/user/sample-app', distro: 'Ubuntu', platform: 'win32', spawnFn: wsl.fn });

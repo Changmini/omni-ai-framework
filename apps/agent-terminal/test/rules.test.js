@@ -32,16 +32,17 @@ test('rule logic: subject per event, conditions, variables', () => {
 
 test('rule logic: an action runs only on the events it supports, in scope', () => {
   const ev = { hook_event_name: 'Stop', session_id: 's1' };
-  assert.strictEqual(RuleLogic.fires(rule({ event: 'stop' }), ev, '1'), false); // text for Claude on a finished turn
+  assert.strictEqual(RuleLogic.fires(rule({ event: 'stop' }), ev, '1'), true); // Claude carries on with the text
+  assert.strictEqual(RuleLogic.fires(rule({ event: 'wait' }), { hook_event_name: 'PermissionRequest', session_id: 's1' }, '1'), false); // no text for Claude while it waits
   assert.strictEqual(RuleLogic.fires(rule({ event: 'stop', action: { kind: 'fill', target: '2', text: 'x' } }), ev, '1'), true);
   assert.strictEqual(RuleLogic.fires(rule({ terminals: ['2'] }), prompt('x'), '1'), false);
   assert.strictEqual(RuleLogic.fires(rule({ enabled: false }), prompt('x'), '1'), false);
   assert.strictEqual(RuleLogic.fires(rule({ action: { kind: 'block', text: '' } }), prompt('x'), '1'), false); // block: before a tool only
   assert.match(RuleLogic.describe({ ...rule(), scope: { kind: 'group', id: 'g' }, cond: { kind: 'text', value: '배포' } }, () => '백엔드'),
-    /^프롬프트 · 「배포」 · 그룹 백엔드 → 글 붙이기$/);
+    /^프롬프트 · 「배포」 · 그룹 백엔드 → Claude에게 시키기$/);
   for (const t of RuleLogic.TEMPLATES) assert.ok(RuleLogic.ACTIONS[t.action.kind].events.includes(t.event), t.name);
   // A labelled condition reads as its label; a long one is cut.
-  assert.match(RuleLogic.describe({ ...rule({ event: 'pre' }), cond: { kind: 'regex', value: 'x', label: '비밀 파일' } }), /^실행 전 · 비밀 파일 → 글 붙이기$/);
+  assert.match(RuleLogic.describe({ ...rule({ event: 'pre' }), cond: { kind: 'regex', value: 'x', label: '비밀 파일' } }), /^실행 전 · 비밀 파일 → Claude에게 시키기$/);
   assert.match(RuleLogic.describe({ ...rule({ event: 'pre' }), cond: { kind: 'regex', value: 'y'.repeat(50) } }), / · 「y{40}…」 → /);
 });
 
@@ -109,7 +110,7 @@ test('rules: what the page sends is checked', () => {
   const c = compile({ id: 1, enabled: 'yes', event: 'pre', cond: { kind: 'eval', value: 'x' }, action: { kind: 'ask', send: 1 }, freq: 'often' });
   assert.deepStrictEqual(c, {
     id: '', name: '', enabled: false, event: 'pre', minutes: 720, cond: { kind: 'none', value: 'x' }, terminals: null, agent: null,
-    action: { kind: 'ask', text: '', target: null, send: false, preset: '' }, freq: 'every',
+    action: { kind: 'ask', text: '', target: null, send: false, preset: '', tools: 'read' }, freq: 'every',
   });
   // A timer rule keeps its minutes within 1 minute..7 days and a known
   // preset only; a rule saved with hours (`every`) keeps its period.
@@ -120,10 +121,29 @@ test('rules: what the page sends is checked', () => {
   assert.strictEqual(compile({ event: 'timer', every: 3, action: { kind: 'agent', preset: 'skills' } }).minutes, 180);
   assert.deepStrictEqual([0, 90.4, 1e9, NaN].map(RuleLogic.clampMinutes), [1, 90, 10080, 720]);
   assert.deepStrictEqual([10, 60, 90].map(RuleLogic.periodText), ['10분', '1시간', '1시간 30분']);
-  // An agent action only on a timer; a result only on a hook event.
+  // A new Claude on a timer or any hook event; a result only on a hook event.
   assert.strictEqual(RuleLogic.fires({ enabled: true, event: 'timer', action: { kind: 'agent' }, cond: {} }, { hook_event_name: 'Stop' }, '1'), false);
-  assert.ok(!RuleLogic.ACTIONS.agent.events.includes('stop'));
+  assert.ok(RuleLogic.ACTIONS.agent.events.includes('stop') && RuleLogic.ACTIONS.agent.events.includes('timer'));
   assert.ok(!RuleLogic.ACTIONS.result.events.includes('timer'));
+  assert.strictEqual(compile({ event: 'stop', action: { kind: 'agent', tools: 'all' } }).action.tools, 'all');
+  assert.strictEqual(compile({ event: 'stop', action: { kind: 'agent', tools: 'root' } }).action.tools, 'read');
+});
+
+test('rules: on Stop the text makes Claude carry on, once; an agent rule starts a Claude', () => {
+  const started = [];
+  const r = new Rules({ meta: () => ({ branch: 'feature/sample', cwd: '/home/user/sample-app', distro: null }), agent: (j) => started.push(j) });
+  r.set({
+    rules: [
+      rule({ id: 'go', event: 'stop', action: { kind: 'context', text: '테스트를 돌려' } }),
+      rule({ id: 'new', event: 'stop', action: { kind: 'agent', text: '「{terminal}」 검토: {last_answer}', tools: 'read' } }),
+    ],
+    names: { 1: 'sample-app' },
+  });
+  const stop = { hook_event_name: 'Stop', session_id: 's1', last_assistant_message: '끝', cwd: '/home/user/sample-app' };
+  assert.deepStrictEqual(r.reply('1', stop), { additionalContext: '테스트를 돌려' });
+  assert.strictEqual(r.reply('1', { ...stop, stop_hook_active: true }), null); // already carrying on
+  r.onEvent('1', stop);
+  assert.deepStrictEqual(started, [{ ruleId: 'new', ruleName: '', text: '「sample-app」 검토: 끝', tools: 'read', terminal: 'sample-app', cwd: '/home/user/sample-app', distro: null }]);
 });
 
 test('rules: a result rule keeps its text through record(), timers() lists timer rules', () => {
@@ -237,7 +257,7 @@ test('rules: an agent scope follows the agent, in any terminal, and its subagent
   assert.deepStrictEqual(Object.keys(RuleLogic.vars({ hook_event_name: 'Stop' })), RuleLogic.VARS);
   // The list shows each condition and the action as its own chip.
   assert.deepStrictEqual(RuleLogic.describeParts({ ...rule({ event: 'pre' }), cond: { kind: 'regex', value: 'x', label: '비밀 파일' }, scope: { kind: 'group', id: 'g' } }, () => '백엔드'),
-    { when: ['실행 전', '비밀 파일', '그룹 백엔드'], what: '글 붙이기' });
+    { when: ['실행 전', '비밀 파일', '그룹 백엔드'], what: 'Claude에게 시키기' });
   assert.deepStrictEqual(RuleLogic.describeParts({ event: 'timer', minutes: 90, action: { kind: 'agent', preset: 'skills' } }),
     { when: ['1시간 30분마다', '프로젝트마다'], what: '추천 스킬 찾기' });
 });

@@ -345,7 +345,7 @@ class SessionManager {
     const s = this.sessions.get(id);
     if (!s || !sid || s.teammateSids.has(sid) || (s.primarySid && sid !== s.primarySid)) return null;
     const branch = cwd && cwd !== s.cwd ? this.gitBranch(this.hostPath(s, cwd)) : s.branch;
-    return { branch: branch || '', cwd: cwd || s.claude.cwd || s.cwd || '' };
+    return { branch: branch || '', cwd: cwd || s.claude.cwd || s.cwd || '', distro: s.wsl ? s.wsl.distro : null };
   }
 
   // One Claude Code hook event, already authenticated by the hook server.
