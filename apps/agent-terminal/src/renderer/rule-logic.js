@@ -46,18 +46,30 @@
   // permissionDecision there; HTTP hook replies verified on 2.1.331).
   // `result` keeps a text in the 자동화 결과 tab; `agent` runs Claude in the
   // background on a timer, once per project, and keeps its answer there.
+  // `group`: 'claude' (have Claude do something) or 'app' (the app does it).
+  // `short`: the word in the list's chips; `desc`: one line under the choice
+  // in the editor; `only`: why it is missing for other events.
   const ACTIONS = {
-    context: { label: '글 붙이기', icon: 'context', events: ['prompt', 'pre', 'post'], reply: true },
-    pipeline: { label: '노드 정보 붙이기', icon: 'pipeline', events: ['prompt'], reply: true },
-    block: { label: '막기', icon: 'block', events: ['pre'], reply: true },
-    ask: { label: '확인 받기', icon: 'ask', events: ['pre'], reply: true },
-    fill: { label: '다른 터미널에 넣기', icon: 'fill', events: HOOK_EVENTS, reply: false },
-    highlight: { label: '표시', icon: 'highlight', events: HOOK_EVENTS, reply: false },
-    result: { label: '결과에 남기기', icon: 'result', events: HOOK_EVENTS, reply: false },
-    agent: { label: '에이전트 실행', icon: 'agent', events: ['timer'], reply: false },
+    context: {
+      label: '지금 일하는 Claude에게', short: 'Claude에게 시키기', group: 'claude', icon: 'context', events: ['prompt', 'pre', 'post', 'stop'], reply: true,
+      desc: '그 터미널의 Claude가 이 지시를 받습니다. 작업 끝이면 멈추지 않고 이어서 합니다(같은 요청에서 한 번).',
+      only: '작업 끝·프롬프트·실행 전·실행 후에만',
+    },
+    agent: {
+      label: '새 Claude를 띄워서', short: '새 Claude에게 시키기', group: 'claude', icon: 'agent', events: [...HOOK_EVENTS, 'timer'], reply: false,
+      desc: 'Claude를 새로 띄워 작업합니다. 결과는 자동화 결과 탭에 쌓입니다.',
+    },
+    block: { label: '실행 막기', short: '막기', group: 'app', icon: 'block', events: ['pre'], reply: true, desc: 'Claude가 이 명령이나 도구를 실행하지 못하게 합니다. 글은 막은 이유로 Claude에게 보입니다.', only: '실행 전에만' },
+    ask: { label: '실행 전에 나에게 묻기', short: '묻기', group: 'app', icon: 'ask', events: ['pre'], reply: true, desc: '실행하기 전에 Claude Code가 나에게 허락을 묻습니다.', only: '실행 전에만' },
+    fill: { label: '다른 터미널 입력칸에 글 넣기', short: '넣기', group: 'app', icon: 'fill', events: HOOK_EVENTS, reply: false, desc: '고른 터미널의 입력칸에 글을 넣습니다. 바로 보내기를 켜면 Enter까지 누릅니다.' },
+    highlight: { label: '사이드바의 터미널에 표시하기', short: '표시', group: 'app', icon: 'highlight', events: HOOK_EVENTS, reply: false, desc: '왼쪽 사이드바의 그 터미널 이름 옆에 ⚡가 잠시 뜹니다.' },
+    result: { label: '자동화 결과 탭에 메모 남기기', short: '메모 남기기', group: 'app', icon: 'result', events: HOOK_EVENTS, reply: false, desc: '글을 자동화 결과 탭에 남깁니다. Claude는 부르지 않습니다.' },
+    pipeline: { label: '보드 노드 정보를 Claude에게 알려 주기', short: '노드 정보 알리기', group: 'app', icon: 'pipeline', events: ['prompt'], reply: true, desc: '보드에서 이 터미널이 맡은 노드와 앞뒤 노드를 Claude에게 붙입니다.', only: '프롬프트에만' },
   };
+  // Tools of a Claude the app starts (action agent).
+  const TOOLS = { read: '읽기·검색만', all: '파일 수정·명령 실행까지' };
   // The icon of each template group (src/renderer/icons.js).
-  const GROUP_ICONS = { 지키기: 'guard', '알려 주기': 'tell', '넘기기·표시': 'handoff', 보드: 'board', '정기 실행': 'timer', '결과에 남기기': 'result' };
+  const GROUP_ICONS = { 'Claude에게 시키기': 'agent', 지키기: 'guard', '알려 주기': 'tell', '넘기기·표시': 'handoff', 보드: 'board', '정기 실행': 'timer', '결과에 남기기': 'result' };
   // Agent runs with a fixed job: the app adds the input and the answer's form.
   const PRESETS = { skills: { label: '추천 스킬 찾기' } };
 
@@ -161,7 +173,7 @@
   function describeParts(rule, groupName = (id) => id) {
     const a = rule.action || {};
     if (rule.event === 'timer') {
-      const job = a.kind === 'agent' && PRESETS[a.preset] ? PRESETS[a.preset].label : ACTIONS[a.kind] ? ACTIONS[a.kind].label : '?';
+      const job = a.kind === 'agent' && PRESETS[a.preset] ? PRESETS[a.preset].label : ACTIONS[a.kind] ? ACTIONS[a.kind].short : '?';
       return { when: [`${periodText(everyMinutes(rule))}마다`, '프로젝트마다'], what: job };
     }
     const when = [EVENTS[rule.event] ? EVENTS[rule.event].label : '?'];
@@ -173,7 +185,7 @@
     else if (s.kind === 'agent') when.push(`에이전트 ${s.name || '?'}`);
     else if (s.kind && s.kind !== 'all') when.push(s.name || '?');
     const what = a.kind === 'fill' ? `${a.target || '?'}에 ${a.send ? '보내기' : '넣기'}`
-      : (ACTIONS[a.kind] ? ACTIONS[a.kind].label : '?');
+      : (ACTIONS[a.kind] ? ACTIONS[a.kind].short : '?');
     return { when, what };
   }
 
@@ -264,11 +276,13 @@
 
     { group: '보드', name: '보드 노드 알리기', event: 'prompt', cond: none, scope: all, action: { kind: 'pipeline' }, freq: 'changed' },
 
-    { group: '정기 실행', name: '추천 스킬 찾기', event: 'timer', minutes: 720, cond: none, scope: all, action: { kind: 'agent', preset: 'skills', text: SKILLS_PROMPT }, freq: 'every' },
+    { group: 'Claude에게 시키기', name: '작업 끝나면 테스트 돌리기', event: 'stop', cond: none, scope: all, action: { kind: 'context', text: '방금 바꾼 부분의 테스트를 돌리고, 실패하면 고친 뒤 결과를 짧게 알려줘.' }, freq: 'every' },
+    { group: 'Claude에게 시키기', name: '작업 끝나면 새 Claude로 검토', event: 'stop', cond: none, scope: all, action: { kind: 'agent', tools: 'read', text: '「{terminal}」({cwd}, {branch} 브랜치)에서 방금 끝난 작업을 검토해 문제만 짧게 알려줘.\n\n작업한 Claude의 마지막 답:\n{last_answer}' }, freq: 'every' },
+    { group: '정기 실행', name: '추천 스킬 찾기', event: 'timer', minutes: 720, cond: none, scope: all, action: { kind: 'agent', preset: 'skills', tools: 'read', text: SKILLS_PROMPT }, freq: 'every' },
 
     { group: '결과에 남기기', name: '작업 끝 답 남기기', event: 'stop', cond: none, scope: all, action: { kind: 'result', text: '「{terminal}」 작업 끝 ({branch})\n\n{last_answer}' }, freq: 'every' },
     { group: '결과에 남기기', name: '승인 요청 남기기', event: 'wait', cond: none, scope: all, action: { kind: 'result', text: '「{terminal}」 승인 대기: {tool} {command}{file}' }, freq: 'every' },
   ];
 
-  return { EVENTS, EVENT_OF_HOOK, HOOK_EVENTS, EVERY, clampMinutes, everyMinutes, periodText, ACTIONS, PRESETS, GROUP_ICONS, FREQS, VARS, VAR_HELP, TIMER_VAR_HELP, TEMPLATES, SKILLS_PROMPT, subject, vars, fillText, condHolds, agentMatches, fires, describe, describeParts };
+  return { EVENTS, EVENT_OF_HOOK, HOOK_EVENTS, EVERY, clampMinutes, everyMinutes, periodText, ACTIONS, TOOLS, PRESETS, GROUP_ICONS, FREQS, VARS, VAR_HELP, TIMER_VAR_HELP, TEMPLATES, SKILLS_PROMPT, subject, vars, fillText, condHolds, agentMatches, fires, describe, describeParts };
 }));

@@ -42,8 +42,15 @@ function salvage(head) {
 // Claude's context next to the prompt or the tool call, and, before a tool,
 // permissionDecision "deny" or "ask" with its reason
 // (https://code.claude.com/docs/en/hooks: an HTTP hook's JSON body uses the
-// command hooks' output format; verified on Claude Code 2.1.331).
-const REPLY_EVENTS = new Set(['UserPromptSubmit', 'PreToolUse', 'PostToolUse']);
+// command hooks' output format; verified on Claude Code 2.1.331). For Stop,
+// a text is sent as { decision: "block", reason }: Claude carries on with it.
+const REPLY_EVENTS = new Set(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
+
+function replyBody(ev, out) {
+  if (!out) return '';
+  if (ev.hook_event_name === 'Stop') return out.additionalContext ? JSON.stringify({ decision: 'block', reason: out.additionalContext }) : '';
+  return JSON.stringify({ hookSpecificOutput: { ...out, hookEventName: ev.hook_event_name } });
+}
 
 function startHookServer({ onEvent, onCwd = () => {}, onStatusLine = () => {}, onReply = () => null, token = crypto.randomBytes(24).toString('hex'), port = 0 }) {
   const server = http.createServer((req, res) => {
@@ -76,7 +83,7 @@ function startHookServer({ onEvent, onCwd = () => {}, onStatusLine = () => {}, o
       // claude-hook.sh (tmux) sends without waiting for the answer: nothing to add there.
       const out = req.url === '/hook' && !ev.omni && REPLY_EVENTS.has(ev.hook_event_name)
         ? onReply(terminalId, ev) : null;
-      done(200, out ? JSON.stringify({ hookSpecificOutput: { ...out, hookEventName: ev.hook_event_name } }) : '');
+      done(200, replyBody(ev, out));
       if (req.url === '/cwd') {
         if (typeof ev.cwd === 'string' && ev.cwd) onCwd(terminalId, ev);
       } else if (req.url === '/status') {

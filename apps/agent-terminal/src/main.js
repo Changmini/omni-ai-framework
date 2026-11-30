@@ -31,6 +31,7 @@ const rules = new Rules({
   emit: (ch, p) => send(ch, p),
   meta: (id, sid, cwd) => (manager ? manager.ruleMeta(id, sid, cwd) : null),
   record: (e) => { if (results) results.add({ ...e, kind: 'hook' }); },
+  agent: (job) => { if (automation) automation.runHook(job).catch(() => {}); },
 });
 let results = null; // the 자동화 결과 tab
 let automation = null; // timer rules

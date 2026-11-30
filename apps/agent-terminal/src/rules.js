@@ -5,7 +5,10 @@
 // (set()); what one does is either
 // - part of the hook's answer (reply(): text for Claude, block, ask), which
 //   Claude Code reads for UserPromptSubmit, PreToolUse and PostToolUse
-//   (https://code.claude.com/docs/en/hooks; verified on 2.1.331), or
+//   (https://code.claude.com/docs/en/hooks; verified on 2.1.331), and for
+//   Stop, where a text makes Claude carry on with it (once per request:
+//   not while Claude already carries on for a Stop hook), or
+// - a new Claude started for the rule (`agent`, through agent()), or
 // - work for the page (onEvent(): fill another terminal's input, mark the
 //   sidebar), sent as a `rules:fire` message, or
 // - a text kept in the 자동화 결과 tab (onEvent(): `result`, through
@@ -41,6 +44,7 @@ function compile(r) {
     action: {
       kind: a.kind, text: str(a.text, MAX_TEXT), target: a.target == null ? null : str(String(a.target), 20), send: a.send === true,
       preset: RuleLogic.PRESETS[a.preset] ? a.preset : '',
+      tools: RuleLogic.TOOLS[a.tools] ? a.tools : 'read',
     },
     freq: RuleLogic.FREQS[r.freq] ? r.freq : 'every',
   };
@@ -60,9 +64,12 @@ class Rules {
   // emit(channel, payload) to the page; meta(terminalId, sessionId, cwd)
   // gives { branch, cwd } for the terminal's main session, null for any other;
   // record({ ruleId, ruleName, terminal, text }) keeps a `result` text.
-  constructor({ emit = () => {}, meta = () => ({}), record = () => {}, now = Date.now } = {}) {
+  // agent({ ruleId, ruleName, text, tools, terminal, cwd, distro }) starts a
+  // Claude for an `agent` rule.
+  constructor({ emit = () => {}, meta = () => ({}), record = () => {}, agent = () => {}, now = Date.now } = {}) {
     this.emit = emit;
     this.record = record;
+    this.agent = agent;
     this.meta = meta;
     this.now = now;
     this.rules = [];
@@ -120,6 +127,7 @@ class Rules {
       if (!RuleLogic.ACTIONS[rule.action.kind].reply || !RuleLogic.fires(rule, ev, id)) continue;
       const kind = rule.action.kind;
       if (ev.agent_id && kind !== 'block' && kind !== 'ask') continue;
+      if (ev.hook_event_name === 'Stop' && ev.stop_hook_active) continue; // already carrying on
       const text = kind === 'pipeline' ? this.pipeline.get(id) || '' : RuleLogic.fillText(rule.action.text, v).trim();
       if (kind === 'block' || kind === 'ask') {
         decision = decision === 'deny' || kind === 'block' ? 'deny' : 'ask';
@@ -162,6 +170,12 @@ class Rules {
         const text = RuleLogic.fillText(rule.action.text, v).trim();
         if (!text || !this.due(rule, id, ev, text)) continue;
         this.record({ ruleId: rule.id, ruleName: rule.name, terminal: this.names.get(id) || '', cwd: v.cwd, text });
+        this.fire(rule, id);
+      } else if (rule.action.kind === 'agent') {
+        const text = RuleLogic.fillText(rule.action.text, v).trim();
+        if (!text || !this.due(rule, id, ev, text)) continue;
+        const m = this.meta(id, String(ev.session_id || ''), typeof ev.cwd === 'string' ? ev.cwd : '') || {};
+        this.agent({ ruleId: rule.id, ruleName: rule.name, text, tools: rule.action.tools, terminal: this.names.get(id) || '', cwd: v.cwd, distro: m.distro || null });
         this.fire(rule, id);
       } else if (rule.action.kind === 'fill') {
         const text = RuleLogic.fillText(rule.action.text, v).trim();

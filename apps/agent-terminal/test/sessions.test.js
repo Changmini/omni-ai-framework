@@ -432,7 +432,7 @@ test('the status line tells the session id and name before any hook', () => {
 test('ruleMeta: the main session only, with branch and folder', () => {
   const { m } = setup();
   const { id } = m.create({ cwd: '/repo', command: '' });
-  assert.deepStrictEqual(m.ruleMeta(id, 'A'), { branch: 'main', cwd: '/repo' }); // first session: becomes the main one
+  assert.deepStrictEqual(m.ruleMeta(id, 'A'), { branch: 'main', cwd: '/repo', distro: null }); // first session: becomes the main one
   m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'A', cwd: '/repo' });
   m.onHookEvent(id, { hook_event_name: 'TeammateIdle', session_id: 'T' });
   assert.ok(m.ruleMeta(id, 'A'));
