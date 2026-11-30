@@ -117,6 +117,6 @@ Everything in this folder works only with Claude Code: a plugin marketplace plus
 
 - Skills: short plain names saying what the skill does (`test`, `develop`), third-person description stating what + when, body under 500 lines, reference files one level deep. Checklist: `plugins/omni-core/skills/skill-maker/checklist.md`.
 - Hook scripts must exit 0 with no output when they have no decision; use exit 2 or JSON `permissionDecision` only to block. Quote `"${CLAUDE_PLUGIN_ROOT}"` in commands.
-- Bump `version` in a plugin's `plugin.json` on every user-visible change; installed users stay pinned to the old version until it changes.
+- Bump `version` in a plugin's `plugin.json` on every user-visible change; installed users stay pinned to the old version until it changes. Then run `python3 .github/scripts/check-plugin-versions.py --update` (CI fails when a plugin's files changed under the same version).
 - Add a test case to `tests/test-hooks.sh` for every guardrail pattern change.
 - Run `python3 scripts/validate.py` and `tests/test-hooks.sh` before committing.

@@ -17,6 +17,8 @@ jobs:
           python-version: "3.12"
       - name: Check for personal data
         run: python3 .github/scripts/check-personal-data.py
+      - name: "claude-code: plugin versions follow their files"
+        run: python3 .github/scripts/check-plugin-versions.py
       - name: "universal: validate core"
         run: python3 universal/tools/omni.py validate universal/core
       - name: "universal: policy and CLI tests"
