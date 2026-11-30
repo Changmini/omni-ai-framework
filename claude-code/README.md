@@ -241,7 +241,7 @@ vendoring한 경우 네임스페이스 없이 `/develop`처럼 호출합니다.
 
 ## 확장
 
-- **모든 프로젝트 공통** 스킬 → `plugins/omni-core/skills/<이름>/SKILL.md` 추가 후 `plugin.json`의 `version` 올리기
+- **모든 프로젝트 공통** 스킬 → `plugins/omni-core/skills/<이름>/SKILL.md` 추가 후 `plugin.json`의 `version` 올리기. 이미 설치한 곳은 버전이 바뀌어야 새 내용을 받으므로, 플러그인 파일을 바꾸면 항상 버전을 올리고 `python3 .github/scripts/check-plugin-versions.py --update`로 기록합니다(빠뜨리면 CI가 실패).
 - **특정 프로젝트 전용** 스킬 → 그 프로젝트의 `.claude/skills/`
 - 새 영역(예: 프런트엔드 전용)이 커지면 `plugins/omni-<domain>/`로 플러그인을 분리하고 `.claude-plugin/marketplace.json`에 항목 추가
 - **외부 플러그인 추가**: `marketplace.json`에 `url`(저장소 전체) 또는 `git-subdir`(하위 폴더) 소스로 항목을 추가하고 반드시 `sha`를 고정합니다. `description`에 출처와 라이선스를 적고, 템플릿 `enabledPlugins`에 넣을지 정합니다.
