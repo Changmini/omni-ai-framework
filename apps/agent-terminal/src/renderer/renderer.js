@@ -2908,10 +2908,62 @@ function timerEditor(r, ed, { name, when, field, select, changed, saved, d }) {
     field('무엇을', rulePick('agent', h('div', 'rl-fixed', RuleLogic.ACTIONS.agent.label)),
       h('div', 'rl-note', r.action.preset === 'skills' ? 'Claude를 새로 띄워 작업합니다. 답은 추천 스킬 카드로 보여 줍니다.' : 'Claude를 새로 띄워 작업합니다.')),
     field('지시', text, varsHelp(RuleLogic.TIMER_VAR_HELP)),
+    timerFolderField(r, field, select, changed),
+    timerHistoryField(r, field, changed),
     toolsField(r, field, select, changed),
     status, foot, ed.saveBar,
   );
   return ed;
+}
+
+// Where a timer's Claude runs: automatic (where the conversations were, else
+// home), an open terminal's folder (its WSL distro too), or a typed path.
+function timerFolderField(r, field, select, changed) {
+  const a = r.action;
+  const opts = [['', '자동 — 대화한 곳, 없으면 홈']];
+  const seen = new Set();
+  for (const [id, ag] of agents) {
+    const cwd = ag.info.cwd;
+    const key = `${ag.info.wsl || ''}|${cwd}`;
+    if (!cwd || seen.has(key)) continue;
+    seen.add(key);
+    opts.push([`t:${id}`, `${displayName(ag.info)} 폴더${ag.info.wsl ? ` (WSL ${ag.info.wsl})` : ''}`]);
+  }
+  const savedKey = `${a.distro || ''}|${a.dir || ''}`;
+  const open = [...agents].find(([, ag]) => `${ag.info.wsl || ''}|${ag.info.cwd}` === savedKey);
+  if (a.dir && !open && !a.custom) opts.push(['saved', `${a.dir}${a.distro ? ` (WSL ${a.distro})` : ''}`]);
+  opts.push(['custom', '직접 입력…']);
+  const value = !a.dir && !a.custom ? '' : a.custom ? 'custom' : open ? `t:${open[0]}` : 'saved';
+  const s = select(opts, value, (v) => {
+    a.custom = v === 'custom';
+    if (v === '') { a.dir = ''; a.distro = null; }
+    else if (v.startsWith('t:')) { const ag = agents.get(v.slice(2)); a.dir = ag.info.cwd; a.distro = ag.info.wsl || null; }
+    else if (v === 'custom') a.distro = null;
+    changed(true);
+  });
+  const els = [s];
+  if (a.custom) {
+    const path = h('input', 'pp-in mono');
+    path.value = a.dir || '';
+    path.placeholder = '예: /home/user/sample-app';
+    path.spellcheck = false;
+    path.addEventListener('input', () => { a.dir = path.value.trim(); changed(); });
+    els.push(path, h('div', 'rl-note', 'WSL 폴더는 그 터미널을 열고 위 목록에서 고르세요.'));
+  }
+  return field('폴더', ...els);
+}
+
+// Whether a timer's Claude also gets the period's requests, by project.
+function timerHistoryField(r, field, changed) {
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = r.action.history !== false;
+  box.addEventListener('change', () => { r.action.history = box.checked; changed(true); });
+  const label = h('label', 'rl-check');
+  label.append(box, '지난 대화의 요청 붙이기');
+  return field('자료', label, h('div', 'rl-note', box.checked
+    ? '그 기간에 대화한 모든 프로젝트의 요청을 프로젝트별로 묶어 넘기고, 그 폴더들도 읽을 수 있게 합니다.'
+    : '지시만 넘깁니다.'));
 }
 
 const dayClock = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${clock(t)}`; };
@@ -2968,7 +3020,7 @@ const RULE_SUBJECT = {
 };
 
 // 규칙: first the kind, a hook (Claude does something) or a schedule.
-const NEW_TIMER = { name: '새 스케줄 규칙', event: 'timer', minutes: 720, cond: { kind: 'none', value: '' }, scope: { kind: 'all' }, action: { kind: 'agent', preset: '', tools: 'read', text: '' }, freq: 'every' };
+const NEW_TIMER = { name: '새 스케줄 규칙', event: 'timer', minutes: 720, cond: { kind: 'none', value: '' }, scope: { kind: 'all' }, action: { kind: 'agent', preset: '', tools: 'read', history: false, dir: '', text: '' }, freq: 'every' };
 rulesEls.add.addEventListener('click', () => {
   const b = rulesEls.add.getBoundingClientRect();
   openMenu(b.left, b.bottom + 2, [

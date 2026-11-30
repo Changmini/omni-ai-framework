@@ -45,6 +45,11 @@ function compile(r) {
       kind: a.kind, text: str(a.text, MAX_TEXT), target: a.target == null ? null : str(String(a.target), 20), send: a.send === true,
       preset: RuleLogic.PRESETS[a.preset] ? a.preset : '',
       tools: RuleLogic.TOOLS[a.tools] ? a.tools : 'read',
+      // A timer's folder (its WSL distro, if any) and whether it gets the
+      // period's requests; rules saved before always did.
+      dir: str(a.dir, 1000).trim(),
+      distro: str(a.distro, 100) || null,
+      history: a.history !== false,
     },
     freq: RuleLogic.FREQS[r.freq] ? r.freq : 'every',
   };

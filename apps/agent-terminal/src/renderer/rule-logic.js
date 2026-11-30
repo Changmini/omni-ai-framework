@@ -89,9 +89,9 @@
   };
   // The same for a timer rule's instruction (src/automation.js buildPrompt).
   const TIMER_VAR_HELP = {
-    project: '프로젝트 폴더 경로',
+    project: 'Claude를 띄운 폴더',
     period: '읽은 기간 (예: 12시간, 1시간 30분)',
-    skills: '이미 있는 스킬 이름 (프로젝트와 사용자 스킬 폴더, 없으면 "없음")',
+    skills: '사용자 스킬 이름 (~/.claude/skills, 없으면 "없음"). 프로젝트 스킬은 대화 기록의 프로젝트마다 적힘',
     hours: '읽은 기간을 시간 단위로 (예전 지시문용)',
   };
   const SUBJECT_MAX = 20000;
@@ -174,7 +174,8 @@
     const a = rule.action || {};
     if (rule.event === 'timer') {
       const job = a.kind === 'agent' && PRESETS[a.preset] ? PRESETS[a.preset].label : ACTIONS[a.kind] ? ACTIONS[a.kind].short : '?';
-      return { when: [`${periodText(everyMinutes(rule))}마다`, '프로젝트마다'], what: job };
+      const folder = a.dir ? String(a.dir).split(/[\\/]/).filter(Boolean).pop() || a.dir : '';
+      return { when: [`${periodText(everyMinutes(rule))}마다`, ...(a.history !== false ? ['대화 기록 포함'] : []), ...(folder ? [folder] : [])], what: job };
     }
     const when = [EVENTS[rule.event] ? EVENTS[rule.event].label : '?'];
     const c = rule.cond || {};
@@ -206,9 +207,9 @@
   // What the 추천 스킬 찾기 agent is told; the user may edit it. The app adds
   // the project's requests of the period and the form of the answer.
   const SKILLS_PROMPT = [
-    '아래는 이 프로젝트({project})에서 지난 {period} 동안 사용자가 Claude 에게 한 요청이다.',
-    '여러 번 되풀이됐거나, 매번 같은 순서·같은 설명으로 진행된 작업을 찾아 스킬로 만들면 좋은 것을 최대 5개 추천하라.',
-    '이미 있는 스킬({skills})과 겹치는 것은 뺀다. 근거가 약하면 추천하지 않는다(0개도 된다).',
+    '아래는 지난 {period} 동안 사용자가 Claude 에게 한 요청을 프로젝트별로 모은 것이다.',
+    '프로젝트마다 여러 번 되풀이됐거나, 매번 같은 순서·같은 설명으로 진행된 작업을 찾아 스킬로 만들면 좋은 것을 최대 5개 추천하라.',
+    '이미 있는 스킬(사용자 스킬 {skills}, 프로젝트마다 적힌 것)과 겹치는 것은 뺀다. 근거가 약하면 추천하지 않는다(0개도 된다).',
     '사용자의 말을 그대로 옮기지 말고, 스킬이 할 일을 짧은 동작 문장으로 정리한다.',
   ].join('\n');
   const END = R`(?=\s|;|&|\||\)|$)`; // end of a command-line word
@@ -278,7 +279,7 @@
 
     { group: 'Claude에게 시키기', name: '작업 끝나면 테스트 돌리기', event: 'stop', cond: none, scope: all, action: { kind: 'context', text: '방금 바꾼 부분의 테스트를 돌리고, 실패하면 고친 뒤 결과를 짧게 알려줘.' }, freq: 'every' },
     { group: 'Claude에게 시키기', name: '작업 끝나면 새 Claude로 검토', event: 'stop', cond: none, scope: all, action: { kind: 'agent', tools: 'read', text: '「{terminal}」({cwd}, {branch} 브랜치)에서 방금 끝난 작업을 검토해 문제만 짧게 알려줘.\n\n작업한 Claude의 마지막 답:\n{last_answer}' }, freq: 'every' },
-    { group: '정기 실행', name: '추천 스킬 찾기', event: 'timer', minutes: 720, cond: none, scope: all, action: { kind: 'agent', preset: 'skills', tools: 'read', text: SKILLS_PROMPT }, freq: 'every' },
+    { group: '정기 실행', name: '추천 스킬 찾기', event: 'timer', minutes: 720, cond: none, scope: all, action: { kind: 'agent', preset: 'skills', tools: 'read', history: true, text: SKILLS_PROMPT }, freq: 'every' },
 
     { group: '결과에 남기기', name: '작업 끝 답 남기기', event: 'stop', cond: none, scope: all, action: { kind: 'result', text: '「{terminal}」 작업 끝 ({branch})\n\n{last_answer}' }, freq: 'every' },
     { group: '결과에 남기기', name: '승인 요청 남기기', event: 'wait', cond: none, scope: all, action: { kind: 'result', text: '「{terminal}」 승인 대기: {tool} {command}{file}' }, freq: 'every' },
