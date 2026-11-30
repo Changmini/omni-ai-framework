@@ -313,26 +313,19 @@ Claude에게 "결제 흐름을 다이어그램으로 그려줘", "응답 시간�
 
 ### 그림 스킬 설치 (omni-core 플러그인의 `diagram`)
 
-앱은 `private/index.html`을 보여 주기만 합니다. Claude가 이 파일에 그리는 법은 **그림을 볼 프로젝트에** omni-core 플러그인을 켜야 압니다. 컴퓨터마다 1~2단계는 한 번, 3단계는 프로젝트마다 합니다.
+앱은 `private/index.html`을 보여 주기만 합니다. Claude가 이 파일에 그리는 법은 omni-core 플러그인을 켜야 압니다.
 
-1. 저장소 받기
-   ```bash
-   git clone https://github.com/changmini/omni-ai-framework ~/omni-ai-framework
-   ```
-2. 마켓플레이스 등록 (`claude-code/` 폴더 경로로. 저장소 루트나 GitHub `owner/repo`로는 등록되지 않음)
-   ```bash
-   claude plugin marketplace add ~/omni-ai-framework/claude-code
-   ```
-3. 그림을 볼 프로젝트에 omni-core 켜기 (프로젝트 폴더에서)
+1. 플러그인 설치: [claude-code 설치](../../claude-code/README.md#설치)의 방법 1(Claude 세션 안) 또는 방법 2(터미널)를 순서대로 따라 합니다. 저장소는 사용자 폴더에 받고, 그 컴퓨터의 모든 프로젝트에서 omni-core가 켜집니다. 그림에는 omni-core만 있으면 됩니다.
+2. 모든 프로젝트가 아니라 이 프로젝트에만 켜려면: 1에서 저장소 받기와 마켓플레이스 등록까지만 하고, 프로젝트 폴더에서 아래를 실행합니다(프로젝트의 `.claude/settings.json`에 `"omni-core@omni-ai-framework": true`가 들어감).
    ```bash
    claude plugin install omni-core@omni-ai-framework --scope project
    ```
-   프로젝트의 `.claude/settings.json`에 `"omni-core@omni-ai-framework": true`가 들어갑니다. 모든 프로젝트에서 쓰려면 `--scope user`로 설치합니다. 팀 기본 구성(CLAUDE.md, 다른 플러그인 포함)까지 한 번에 하려면 `~/omni-ai-framework/claude-code/scripts/bootstrap-project.sh <프로젝트>`를 씁니다.
-4. 그림이 커밋에 섞이지 않게
+   팀 기본 구성(CLAUDE.md, 다른 플러그인 포함)까지 한 번에 하려면 `~/omni-ai-framework/claude-code/scripts/bootstrap-project.sh <프로젝트>`를 씁니다.
+3. 그림이 커밋에 섞이지 않게
    ```bash
    echo 'private/' >> .gitignore
    ```
-5. 확인: `claude plugin details omni-core@omni-ai-framework`의 스킬 목록에 `diagram`가 있으면 됩니다. Claude 세션 안에서는 `/omni-core:diagram`로 직접 부를 수 있습니다.
+4. 확인: `claude plugin details omni-core@omni-ai-framework`의 스킬 목록에 `diagram`가 있으면 됩니다. Claude 세션 안에서는 `/omni-core:diagram`로 직접 부를 수 있습니다.
 
 - **클라우드 세션(claude.ai/code 등)**: 원격 세션은 플러그인을 설치하지 않습니다. 스킬을 프로젝트에 복사해 커밋하면 됩니다: `~/omni-ai-framework/claude-code/scripts/vendor-plugins.py <프로젝트> omni-core` → `<프로젝트>/.claude/skills/diagram/`가 생깁니다(세션 안에서는 `/diagram`).
 - **업데이트**: 로컬 폴더로 등록한 마켓플레이스는 그 폴더를 바로 읽습니다. `git -C ~/omni-ai-framework pull` 후 Claude 세션을 새로 열거나 세션 안에서 `/reload-plugins`. (`claude plugin update`는 "업데이트할 것 없음"이라고 알려 줍니다.) 클라우드용 복사본은 `vendor-plugins.py`를 다시 실행해 커밋합니다.
