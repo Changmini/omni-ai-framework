@@ -1099,7 +1099,7 @@ textarea.pp-in { resize: vertical; font-family: var(--mono); font-size: 12px; li
   border-radius: 6px; border: 1px solid var(--line); color: var(--muted);
 }
 .ic { display: inline-flex; flex: none; }
-.ic-btn, #rl-add, #rl-templates, #rs-clear, #rs-start { display: inline-flex; align-items: center; gap: 6px; }
+.ic-btn, #rl-add, #rl-templates, #rs-clear { display: inline-flex; align-items: center; gap: 6px; }
 .rl-row { grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; }
 .rl-row .ic-tile { width: 22px; height: 22px; }
 .rl-item:hover .rl-row .ic-tile, .rl-item.open .rl-row .ic-tile { color: var(--text); }

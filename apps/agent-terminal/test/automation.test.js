@@ -204,7 +204,7 @@ test('runClaude: prompt on stdin, no tools, WSL through wsl.exe, the result read
   assert.deepStrictEqual(r, { text: '답', cost: 0.01 });
   const c = ok.calls[0];
   assert.strictEqual(c.cmd, 'claude');
-  assert.deepStrictEqual(c.args, ['-p', '--output-format', 'json', '--max-turns', '3', '--tools', '']);
+  assert.deepStrictEqual(c.args, ['-p', '--output-format', 'json', '--max-turns', '3', '--tools', '', '--no-session-persistence']);
   assert.strictEqual(c.opts.cwd, '/home/user/sample-app');
   assert.strictEqual(c.input(), '질문');
   assert.strictEqual(c.opts.env.OMNI_AUTOMATION, '1');
