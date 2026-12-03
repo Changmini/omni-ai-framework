@@ -4745,7 +4745,11 @@ async function sendToClaude(project, text) {
 function skillRequest(s) {
   const clean = (x) => String(x || '').replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim();
   const ev = s.evidence.length ? ` 근거가 된 요청: ${s.evidence.map((e) => `「${clean(e)}」`).join(', ')}.` : '';
-  return clean(`스킬을 하나 만들어줘. 이름: ${s.name}. 할 일: ${s.title}. 이유: ${s.why}.${ev} 이 프로젝트의 .claude/skills 에 만들고, 만들기 전에 무엇을 어디에 만들지 먼저 보여 주고 내 확인을 받아.`);
+  const inputs = (s.inputs || []).length ? ` 실행할 때 받을 값: ${s.inputs.map(clean).join(', ')}.` : '';
+  const where = s.scope === 'user' ? '모든 프로젝트에서 쓰도록 ~/.claude/skills' : '이 프로젝트의 .claude/skills';
+  return clean(`스킬을 하나 만들어줘. 이름: ${s.name}. 할 일: ${s.title}. 이유: ${s.why}.${inputs}${ev}`
+    + ` 근거의 특정 브랜치·사람·이슈 번호·파일 이름에 묶지 말고, 그런 값은 실행할 때 받거나 지금 상태에서 알아내는 범용 절차로 만들어.`
+    + ` ${where} 에 만들고, 만들기 전에 무엇을 어디에 만들지 먼저 보여 주고 내 확인을 받아.`);
 }
 
 function renderResults() {
@@ -4789,6 +4793,9 @@ function resultItem(x) {
       if (s.count) top.append(h('span', 'rs-skill-count', `${s.count}회`));
       card.append(top);
       if (s.why) card.append(h('p', 'rs-why', s.why));
+      // What it takes when run, and whether it fits every project.
+      const meta = [(s.inputs || []).length ? `입력: ${s.inputs.join(' · ')}` : '', s.scope === 'user' ? '모든 프로젝트용' : ''].filter(Boolean);
+      if (meta.length) card.append(h('p', 'rs-skill-meta', meta.join('  ·  ')));
       if (s.evidence.length) {
         const ul = h('ul', 'rs-ev');
         for (const e of s.evidence) ul.append(h('li', null, e));

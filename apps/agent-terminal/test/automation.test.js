@@ -61,6 +61,9 @@ test('buildPrompt fills the rule text, adds the requests by project and, for ski
   assert.match(p, /### \/home\/user\/sample-app \(이미 있는 스킬: develop\)\n- \[[^\]]+\] 배포 체크리스트 만들어줘/);
   assert.match(p, /### \/home\/user\/sample-api \(이미 있는 스킬: 없음\)\n- \[[^\]]+\] API 문서 갱신해줘/);
   assert.match(p, /"projects": \[/);
+  // Recommendations are general procedures: changing values become inputs.
+  assert.match(p, /"inputs"/);
+  assert.match(p, /특정 브랜치·사람·이슈 번호·파일·날짜를 넣지 않고/);
   // A text saved before {period} keeps {hours}, in whole hours.
   assert.match(buildPrompt({ action: { kind: 'agent', text: '지난 {hours}시간' } }, { project: '/p', minutes: 720, skills: [] }), /지난 12시간/);
   // Every name the {} 값 list shows for a timer rule is filled.
@@ -77,8 +80,10 @@ test('buildPrompt fills the rule text, adds the requests by project and, for ski
 });
 
 test('parseSkills reads the answer by project and cleans each recommendation', () => {
-  const s = parseSkills('여기 있습니다\n```json\n{"projects":[{"project":"/home/user/sample-app","skills":[{"name":"Deploy Check!","title":"배포 전 점검","why":"매번 같은 순서","evidence":["배포 전 시험","배포 전 마이그레이션"],"count":4},{"name":"x"}]}]}\n```');
-  assert.deepStrictEqual(s, [{ project: '/home/user/sample-app', skills: [{ name: 'deploy-check', title: '배포 전 점검', why: '매번 같은 순서', evidence: ['배포 전 시험', '배포 전 마이그레이션'], count: 4 }] }]);
+  const s = parseSkills('여기 있습니다\n```json\n{"projects":[{"project":"/home/user/sample-app","skills":[{"name":"Deploy Check!","title":"배포 전 점검","why":"매번 같은 순서","inputs":["브랜치"],"scope":"user","evidence":["배포 전 시험","배포 전 마이그레이션"],"count":4},{"name":"x"}]}]}\n```');
+  assert.deepStrictEqual(s, [{ project: '/home/user/sample-app', skills: [{ name: 'deploy-check', title: '배포 전 점검', why: '매번 같은 순서', inputs: ['브랜치'], scope: 'user', evidence: ['배포 전 시험', '배포 전 마이그레이션'], count: 4 }] }]);
+  // Without inputs or scope: none, and this project.
+  assert.deepStrictEqual(parseSkills('{"projects":[{"project":"/p","skills":[{"name":"a","title":"t"}]}]}')[0].skills[0], { name: 'a', title: 't', why: '', inputs: [], scope: 'project', evidence: [], count: null });
   assert.deepStrictEqual(parseSkills('{"projects": []}'), []);
   assert.deepStrictEqual(parseSkills('{"skills": []}'), [{ project: null, skills: [] }]); // the earlier form
   assert.strictEqual(parseSkills('추천 없음'), null);
