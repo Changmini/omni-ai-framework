@@ -65,10 +65,44 @@ omni-ai-framework/
 | `omni-jira` (**기본 꺼짐**) | 이 저장소 | `plugins/omni-jira` | 설정한 담당자의 이슈만 고치는 `jira-manager` 에이전트 + 담당자 확인 훅 |
 | `superpowers` | [obra/superpowers](https://github.com/obra/superpowers) · MIT | `5bf4e78` (v6.4.1, Anthropic 공식 마켓플레이스가 고정한 커밋과 동일) | 브레인스토밍, 계획 작성·실행, TDD, 체계적 디버깅, 서브에이전트 주도 개발, 코드 리뷰 요청·수용 등 스킬 15개 + `using-superpowers`를 주입하는 SessionStart 훅 |
 | `playwright-cli` | [microsoft/playwright-cli](https://github.com/microsoft/playwright-cli) · Apache-2.0 | `b85c7a7` (`skills/playwright-cli`) | 브라우저 자동화·웹 테스트 스킬. `playwright-cli` 명령을 쓰며, 없으면 스킬이 `npx playwright cli` 또는 `npm install -g @playwright/cli@latest`로 대체 (Node.js 18+ 필요) |
+| `gortex` (**선택**) | [zzet/gortex](https://github.com/zzet/gortex) · Apache-2.0 | `1004cd4` ([gortexhq/claude-plugin](https://github.com/gortexhq/claude-plugin)의 `plugins/gortex`, v0.64.12) | 코드를 그래프로 색인해 호출 관계·영향 범위·리팩터링을 묻는 도구. MCP 서버, 스킬 21개(`/gortex:explore` 등), 에이전트 2개(`gortex-search`, `gortex-impact`), 훅. 아래 「코드 그래프 도구」 참고 |
+| `graphify` (**선택**) | [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) · Apache-2.0 | `9d5aaf1` (v0.9.125) | 폴더(코드·문서·논문·이미지·영상)를 지식 그래프로 만들어 묻는 도구. `/graphify` 스킬, MCP 서버, 훅. 아래 「코드 그래프 도구」 참고 |
 
 - **외부 플러그인은 커밋(sha)으로 고정**합니다. 업스트림이 바뀌어도 자동으로 따라가지 않으므로, 검토한 뒤 `marketplace.json`의 `sha`를 올려서 업데이트합니다.
 - **겹치는 영역**: superpowers의 `writing-plans`·`verification-before-completion`·`requesting-code-review`·`writing-skills`는 omni-core의 `test`·`skill-maker`, omni-pipeline의 `develop`·`spec-check`와 역할이 비슷합니다. 둘 다 켜 두면 Claude가 상황에 따라 어느 쪽이든 고를 수 있습니다. 하나만 쓰려면 프로젝트 `.claude/settings.json`의 `enabledPlugins`에서 해당 항목을 `false`로 바꾸세요.
 - 이미 공식 마켓플레이스에서 `superpowers@claude-plugins-official`을 설치했다면 같은 스킬이 두 벌 로드됩니다. 한쪽을 끄세요.
+
+### 코드 그래프 도구 (`gortex`, `graphify`, 선택)
+
+둘 다 프로젝트를 그래프로 만들어 Claude가 파일을 하나씩 읽는 대신 관계를 물어보게 하는 도구입니다. 따로 설치하는 프로그램이 필요하고, 훅이 Claude의 도구 호출마다 돌기 때문에 기본 설치 목록에는 넣지 않았습니다. 원하는 쪽 하나를 골라 켜는 것을 권합니다(둘 다 검색·읽기를 자기 그래프로 돌리려 해서 겹칩니다).
+
+| | gortex | graphify |
+| --- | --- | --- |
+| 먼저 설치할 것 | `gortex` 프로그램(아래). 플러그인이 `gortex mcp`와 훅으로 이 프로그램을 부름 | `uv`(`uvx`). 플러그인이 `uvx --from graphifyy[sql,mcp]==0.9.125 …`로 필요한 것을 받아 실행 |
+| 훅 | 모든 도구 호출 전(`PreToolUse` `*`), 세션 시작, 작업 끝, 서브에이전트 시작·끝 등 | `Bash`·`Grep`·`Read`·`Glob` 호출 전, 압축 뒤 세션 시작 |
+| 프로그램이 없을 때 | 훅이 경고만 하고 통과(세션은 막지 않음) | 훅 명령이 실패해 도구 호출마다 오류가 보임 |
+| 쓰는 법 | `gortex daemon start --detach` 후 프로젝트를 `gortex track <폴더>`로 등록. 세션에서 `/gortex:explore` 등 | 세션에서 `/graphify`(지금 폴더), `/graphify <경로>` |
+
+gortex 프로그램 설치(업스트림 안내):
+
+```bash
+curl -fsSL https://get.gortex.dev | sh
+```
+
+```powershell
+irm https://get.gortex.dev/install.ps1 | iex
+```
+
+gortex의 `gortex install`·`gortex init`은 Claude Code용 MCP·스킬·훅을 직접 써 넣습니다. 이 플러그인과 함께 쓰면 두 번 등록되므로 `--agents-skip claude-code`를 붙여 실행합니다(업스트림 [installation.md](https://github.com/zzet/gortex/blob/main/docs/installation.md#claude-code-plugin)).
+
+uv 설치는 [uv 문서](https://docs.astral.sh/uv/getting-started/installation/)를 따릅니다.
+
+플러그인 켜기(위 「설치」의 마켓플레이스 등록 뒤):
+
+- Claude 세션 안: `/plugin install gortex@omni-ai-framework` 또는 `/plugin install graphify@omni-ai-framework`, 그다음 `/reload-plugins`
+- 터미널: `claude plugin install gortex@omni-ai-framework` 또는 `claude plugin install graphify@omni-ai-framework`
+
+확인: Claude Code 2.1.332에서 두 플러그인 모두 이 마켓플레이스로 설치되고 `claude plugin details`에 위 구성(gortex 스킬 21·에이전트 2·훅 7종·MCP 1, graphify 스킬 1·훅 2종·MCP 1)이 보이는 것까지 확인했습니다. gortex·uv 프로그램을 깔고 실제 그래프를 만들어 쓰는 것은 확인하지 않았습니다. 클라우드용 복사(`vendor-plugins.py`)는 이 둘을 이름으로 지정했을 때만 복사하며, MCP 서버는 복사되지 않습니다.
 
 ## 팀 개발 파이프라인 (`omni-pipeline`)
 
@@ -215,6 +249,7 @@ foreach ($p in 'omni-core', 'omni-guardrails', 'omni-pipeline', 'superpowers', '
 
 - 확인한 범위: 방법 2(bash)는 Claude Code 2.1.332에서 빈 사용자 폴더에 처음부터 실행해 다섯 개 모두 설치됨을 확인했습니다. 방법 1과 PowerShell 줄은 같은 명령의 세션용·Windows용 표기로, 공식 문서 기준이며 이 저장소에서 따로 실행해 보지는 않았습니다.
 - `omni-jira`는 Atlassian 플러그인과 담당자 설정이 필요해 위 목록에서 뺐습니다. [Jira 담당자 제한](#jira-담당자-제한-omni-jira)을 보고 따로 설치합니다.
+- `gortex`, `graphify`는 따로 설치하는 프로그램이 필요해 위 목록에서 뺐습니다. [코드 그래프 도구](#코드-그래프-도구-gortex-graphify-선택)를 보고 따로 켭니다.
 
 > **쓸 수 없는 방법**: `claude plugin marketplace add changmini/omni-ai-framework`(GitHub 한 줄 등록)는 저장소 루트의 `.claude-plugin/`만 찾기 때문에 실패합니다. settings의 GitHub 소스에 `"path": "claude-code/.claude-plugin/marketplace.json"`을 지정하는 방법은 공식 문서에 있지만, Claude Code v2.1.296에서 실측한 결과 등록은 되어도 `Marketplace omni-ai-framework failed to load: cache-miss`로 플러그인이 로드되지 않았습니다.
 

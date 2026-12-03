@@ -113,7 +113,7 @@ Everything in this folder works only with Claude Code: a plugin marketplace plus
 - `plugins/omni-pipeline/` and `plugins/omni-jira/agents/` hold the team's Korean pipeline documents. Keep them project-independent: no repository-specific paths, commands, section numbers, services or business-domain examples — agents read those from the project's `CLAUDE.md` "Agent pipeline" section (template in `template/CLAUDE.md`). Never put personal data in them; names and account ids go through omni-jira's `userConfig` (`${user_config.*}` in agent bodies, `CLAUDE_PLUGIN_OPTION_*` in hooks).
 - Plugin agents ignore `hooks`, `mcpServers` and `permissionMode` frontmatter; put hooks in the plugin's `hooks/hooks.json` and scope them with the `agent_type` hook input (`omni-jira:jira-manager`).
 
-- Third-party marketplace entries (`superpowers`, `playwright-cli`) must pin a full 40-character `sha` and name the upstream repository and license in `description`. Bump the sha only after reviewing the upstream diff, then rerun the install test in README "기본 탑재 플러그인".
+- Third-party marketplace entries (`superpowers`, `playwright-cli`, `gortex`, `graphify`) must pin a full 40-character `sha` and name the upstream repository and license in `description`. Bump the sha only after reviewing the upstream diff, then rerun the install test in README "기본 탑재 플러그인".
 
 - Skills: short plain names saying what the skill does (`test`, `develop`), third-person description stating what + when, body under 500 lines, reference files one level deep. Checklist: `plugins/omni-core/skills/skill-maker/checklist.md`.
 - Hook scripts must exit 0 with no output when they have no decision; use exit 2 or JSON `permissionDecision` only to block. Quote `"${CLAUDE_PLUGIN_ROOT}"` in commands.

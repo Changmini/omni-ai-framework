@@ -106,12 +106,17 @@ def vendor_plugin(src: Path, name: str, project: Path, settings: dict, seen_skil
                 print(f"hook:     {event} ({group.get('matcher', '*')}) from {name}")
 
 
+OPT_IN = {"gortex", "graphify"}
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     project = Path(sys.argv[1]).resolve()
     wanted = set(sys.argv[2:])
-    entries = [e for e in MARKETPLACE["plugins"] if not wanted or e["name"] in wanted]
+    # Opt-in plugins need a program of their own installed (and run hooks on
+    # every tool call): copied only when named.
+    entries = [e for e in MARKETPLACE["plugins"] if e["name"] in wanted or (not wanted and e["name"] not in OPT_IN)]
     unknown = wanted - {e["name"] for e in entries}
     if unknown:
         sys.exit(f"unknown plugin(s): {', '.join(sorted(unknown))}")
