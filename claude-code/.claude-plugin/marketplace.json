@@ -1,6 +1,6 @@
 {
   "name": "omni-ai-framework",
-  "description": "Claude Code plugins: omni workflow skills, dev pipeline agents, Jira guard, safety hooks, plus pinned third-party defaults (superpowers, playwright-cli)",
+  "description": "Claude Code plugins: omni workflow skills, dev pipeline agents, Jira guard, safety hooks, plus pinned third-party defaults (superpowers, playwright-cli) and opt-in code graph tools (gortex, graphify)",
   "owner": {
     "name": "changmini"
   },
@@ -18,7 +18,7 @@
     {
       "name": "omni-pipeline",
       "source": "./plugins/omni-pipeline",
-      "description": "The lead \u2192 SPEC \u2192 implementer \u2192 reviewer pipeline: lead, router, implementer and reviewer agents; the router picks the setup"
+      "description": "The lead → SPEC → implementer → reviewer pipeline: lead, router, implementer and reviewer agents; the router picks the setup"
     },
     {
       "name": "omni-jira",
@@ -46,6 +46,29 @@
       },
       "description": "Third-party (microsoft/playwright-cli, Apache-2.0): browser automation and testing skill driving the playwright-cli command (installs it with npm when missing).",
       "homepage": "https://github.com/microsoft/playwright-cli",
+      "category": "third-party"
+    },
+    {
+      "name": "gortex",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/gortexhq/claude-plugin.git",
+        "path": "plugins/gortex",
+        "sha": "1004cd4feb60a46068e2f527a2db5a284d6b92b9"
+      },
+      "description": "Third-party (zzet/gortex, Apache-2.0), opt-in: code knowledge graph served by the local gortex daemon, with MCP tools, workflow skills, two sub-agents and hooks on every tool call. Needs the gortex binary on PATH.",
+      "homepage": "https://github.com/zzet/gortex",
+      "category": "third-party"
+    },
+    {
+      "name": "graphify",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/Graphify-Labs/graphify.git",
+        "sha": "9d5aaf128f36a4b58fdff617434b3fb114dbbd19"
+      },
+      "description": "Third-party (Graphify-Labs/graphify, Apache-2.0), opt-in: turns a folder of code, docs, papers or media into a queryable knowledge graph (/graphify), with an MCP server and hooks on Bash, Grep, Read and Glob. Needs uv (uvx) on PATH.",
+      "homepage": "https://github.com/Graphify-Labs/graphify",
       "category": "third-party"
     }
   ]
