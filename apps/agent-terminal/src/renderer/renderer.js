@@ -4746,9 +4746,16 @@ function skillRequest(s) {
   const clean = (x) => String(x || '').replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim();
   const ev = s.evidence.length ? ` 근거가 된 요청: ${s.evidence.map((e) => `「${clean(e)}」`).join(', ')}.` : '';
   const inputs = (s.inputs || []).length ? ` 실행할 때 받을 값: ${s.inputs.map(clean).join(', ')}.` : '';
+  // The balance asked of a skill: fit to the project, not to one target.
+  const fit = ' 이 프로젝트의 개발 방식(도구·명령·구조)에 맞추되 특정 브랜치·함수·파일 하나에 묶이지 않게,'
+    + ' 7할은 같은 종류의 일에 두루 쓰는 절차, 3할은 근거에서 되풀이된 문제를 푸는 구체적 지침으로 해.'
+    + ' 바뀌는 값은 실행할 때 받거나 지금 상태에서 알아내게 해.';
+  if (s.type === 'improve') {
+    return clean(`기존 스킬 ${s.target}을(를) 개선해줘. 바꿀 점: ${s.title}. 이유: ${s.why}.${inputs}${ev}`
+      + ` 먼저 그 스킬의 SKILL.md 를 읽어.${fit} 고치기 전에 무엇을 어떻게 바꿀지 먼저 보여 주고 내 확인을 받아.`);
+  }
   const where = s.scope === 'user' ? '모든 프로젝트에서 쓰도록 ~/.claude/skills' : '이 프로젝트의 .claude/skills';
-  return clean(`스킬을 하나 만들어줘. 이름: ${s.name}. 할 일: ${s.title}. 이유: ${s.why}.${inputs}${ev}`
-    + ` 근거의 특정 브랜치·사람·이슈 번호·파일 이름에 묶지 말고, 그런 값은 실행할 때 받거나 지금 상태에서 알아내는 범용 절차로 만들어.`
+  return clean(`스킬을 하나 만들어줘. 이름: ${s.name}. 할 일: ${s.title}. 이유: ${s.why}.${inputs}${ev}${fit}`
     + ` ${where} 에 만들고, 만들기 전에 무엇을 어디에 만들지 먼저 보여 주고 내 확인을 받아.`);
 }
 
@@ -4789,7 +4796,8 @@ function resultItem(x) {
     for (const s of x.skills) {
       const card = h('div', 'rs-skill');
       const top = h('div', 'rs-skill-head');
-      top.append(h('span', 'rs-skill-name', s.name), h('span', 'rs-skill-title', s.title));
+      if (s.type === 'improve') top.append(h('span', 'rs-improve', '개선'));
+      top.append(h('span', 'rs-skill-name', s.type === 'improve' ? s.target : s.name), h('span', 'rs-skill-title', s.title));
       if (s.count) top.append(h('span', 'rs-skill-count', `${s.count}회`));
       card.append(top);
       if (s.why) card.append(h('p', 'rs-why', s.why));
@@ -4801,7 +4809,7 @@ function resultItem(x) {
         for (const e of s.evidence) ul.append(h('li', null, e));
         card.append(ul);
       }
-      const make = Icons.label(h('button', 'btn rs-make ic-btn'), 'fill', '스킬 만들기 요청 넣기');
+      const make = Icons.label(h('button', 'btn rs-make ic-btn'), 'fill', s.type === 'improve' ? '스킬 개선 요청 넣기' : '스킬 만들기 요청 넣기');
       make.type = 'button';
       make.title = '이 프로젝트의 Claude 입력칸에 요청을 넣습니다 (보내지는 않음)';
       make.addEventListener('click', () => sendToClaude(x.project, skillRequest(s)));

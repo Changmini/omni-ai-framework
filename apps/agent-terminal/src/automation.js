@@ -196,8 +196,9 @@ function buildPrompt(rule, { project, minutes, skills, projects = null }) {
     parts.push([
       '## 답 형식',
       '필요하면 프로젝트 파일을 읽어 봐도 된다. 마지막에 다른 말 없이 아래 형식의 JSON 하나만 출력한다. "project"는 위 ### 제목의 경로 그대로 쓴다. 추천이 없는 프로젝트는 넣지 않고, 하나도 없으면 "projects": [].',
-      '"name"과 "title"은 어느 대상에나 쓸 수 있는 절차로 쓴다: 특정 브랜치·사람·이슈 번호·파일·날짜를 넣지 않고, 그런 값은 "inputs"(스킬이 실행할 때 받을 값의 이름)로 뺀다. 같은 절차가 대상만 바뀌어 되풀이됐으면 하나로 묶는다. 다른 프로젝트에서도 그대로 쓸 수 있으면 "scope": "user", 이 프로젝트의 구조·명령에 묶이면 "project".',
-      '{"projects": [{"project": "프로젝트 경로", "skills": [{"name": "kebab-case 이름", "title": "한 줄 제목", "why": "스킬로 만들면 좋은 이유", "inputs": ["실행할 때 받을 값"], "scope": "user 또는 project", "evidence": ["근거가 된 요청을 정리한 문장"], "count": 되풀이된 횟수}]}]}',
+      '"type"은 새 스킬이면 "new", 이미 있는 스킬을 고치자는 것이면 "improve". improve 는 "target"에 그 스킬 이름, "title"에 바꿀 점 한 줄, "why"에 요청에서 본 빠진 점을 쓴다(스킬 파일: 프로젝트는 <프로젝트>/.claude/skills/<이름>/SKILL.md, 사용자 스킬은 ~/.claude/skills/<이름>/SKILL.md).',
+      '"name"과 "title"은 그 프로젝트의 개발 방식에 맞추되 특정 브랜치·사람·이슈 번호·함수·파일·날짜 하나에 묶지 않는다. 대략 7할은 같은 종류의 일에 두루 쓰는 절차, 3할은 되풀이된 문제를 푸는 구체적 지침이다. 바뀌는 값은 "inputs"(실행할 때 받을 값의 이름)로 빼고, 대상만 바뀌어 되풀이된 절차는 하나로 묶는다. "scope"는 기본 "project", 다른 프로젝트에서도 고치지 않고 쓸 수 있을 때만 "user".',
+      '{"projects": [{"project": "프로젝트 경로", "skills": [{"type": "new 또는 improve", "target": "개선할 기존 스킬 이름(improve 일 때)", "name": "kebab-case 이름", "title": "한 줄 제목", "why": "스킬로 만들거나 고치면 좋은 이유", "inputs": ["실행할 때 받을 값"], "scope": "project 또는 user", "evidence": ["근거가 된 요청을 정리한 문장"], "count": 되풀이된 횟수}]}]}',
     ].join('\n'));
   }
   return parts.filter(Boolean).join('\n\n');
@@ -222,6 +223,9 @@ function parseSkills(text) {
 function skillList(list) {
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   return list.slice(0, 10).map((x) => ({
+    // A change to an existing skill names it; anything else is a new one.
+    type: x && x.type === 'improve' && str(x.target, 64) ? 'improve' : 'new',
+    target: x && x.type === 'improve' ? str(x.target, 64) : '',
     name: str(x && x.name, 64).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'skill',
     title: str(x && x.title, 120),
     why: str(x && x.why, 600),

@@ -208,11 +208,11 @@
   // the project's requests of the period and the form of the answer.
   const SKILLS_PROMPT = [
     '아래는 지난 {period} 동안 사용자가 Claude 에게 한 요청을 프로젝트별로 모은 것이다.',
-    '프로젝트마다 여러 번 되풀이됐거나, 매번 같은 순서·같은 설명으로 진행된 작업을 찾아 스킬로 만들면 좋은 것을 최대 5개 추천하라.',
-    '이미 있는 스킬(사용자 스킬 {skills}, 프로젝트마다 적힌 것)과 겹치는 것은 뺀다. 근거가 약하면 추천하지 않는다(0개도 된다).',
-    '사용자의 말을 그대로 옮기지 말고, 스킬이 할 일을 짧은 동작 문장으로 정리한다.',
-    '스킬은 특정 대상이 아니라 되풀이되는 절차로 정의한다. 브랜치·사람·이슈 번호·파일·화면 이름·날짜처럼 그때그때 바뀌는 값은 이름과 할 일에 넣지 않고 입력으로 뺀다.',
-    '대상만 바꿔 같은 순서로 반복된 작업은 하나로 묶는다(예: 「feature/sample 브랜치 검토 후 커밋·푸시」와 「feature/other 브랜치 검토 후 커밋·푸시」 → 「변경 검토 후 커밋·푸시」, 입력: 브랜치).',
+    '프로젝트마다 여러 번 되풀이됐거나 매번 같은 순서·같은 설명으로 진행된 작업을 찾아, 새로 만들 스킬과 이미 있는 스킬의 개선점을 합쳐 최대 5개 추천하라.',
+    '스킬은 그 프로젝트의 개발 방식(언어·도구·명령·폴더 구조·규칙)에 맞추되, 프로젝트 안에서도 특정 브랜치·함수·파일 하나에만 쓰이게 만들지 않는다. 대략 7할은 그 프로젝트에서 같은 종류의 일에 두루 쓰이는 절차, 3할은 요청에서 되풀이된 문제를 푸는 구체적인 지침으로 채운다.',
+    '브랜치·사람·이슈 번호·파일·날짜처럼 그때그때 바뀌는 값은 스킬 이름과 할 일에 넣지 않고 입력으로 뺀다. 대상만 바꿔 같은 순서로 반복된 작업은 하나로 묶는다(예: 「feature/sample 브랜치 검토 후 커밋·푸시」와 「feature/other 브랜치 검토 후 커밋·푸시」 → 「변경 검토 후 커밋·푸시」, 입력: 브랜치).',
+    '이미 있는 스킬(사용자 스킬 {skills}, 프로젝트마다 적힌 것)과 같은 일이면 새로 만들지 않는다. 대신 요청에서 그 스킬이 빠뜨린 단계나 사용자가 매번 덧붙인 설명이 보이면 그 스킬의 개선으로 추천한다. 스킬 내용은 그 스킬의 SKILL.md 를 읽어 확인한다.',
+    '근거가 약하면 추천하지 않는다(0개도 된다). 사용자의 말을 그대로 옮기지 말고, 할 일을 짧은 동작 문장으로 정리한다.',
   ].join('\n');
   const END = R`(?=\s|;|&|\||\)|$)`; // end of a command-line word
   const EDIT = R`^(Edit|Write|MultiEdit) `;
@@ -281,7 +281,7 @@
 
     { group: 'Claude에게 시키기', name: '작업 끝나면 테스트 돌리기', event: 'stop', cond: none, scope: all, action: { kind: 'context', text: '방금 바꾼 부분의 테스트를 돌리고, 실패하면 고친 뒤 결과를 짧게 알려줘.' }, freq: 'every' },
     { group: 'Claude에게 시키기', name: '작업 끝나면 새 Claude로 검토', event: 'stop', cond: none, scope: all, action: { kind: 'agent', tools: 'read', text: '「{terminal}」({cwd}, {branch} 브랜치)에서 방금 끝난 작업을 검토해 문제만 짧게 알려줘.\n\n작업한 Claude의 마지막 답:\n{last_answer}' }, freq: 'every' },
-    { group: '정기 실행', name: '추천 스킬 찾기', event: 'timer', minutes: 720, cond: none, scope: all, action: { kind: 'agent', preset: 'skills', tools: 'read', history: true, text: SKILLS_PROMPT }, freq: 'every' },
+    { group: '정기 실행', name: '추천 스킬 찾기', event: 'timer', minutes: 1440, cond: none, scope: all, action: { kind: 'agent', preset: 'skills', tools: 'read', history: true, text: SKILLS_PROMPT }, freq: 'every' },
 
     { group: '결과에 남기기', name: '작업 끝 답 남기기', event: 'stop', cond: none, scope: all, action: { kind: 'result', text: '「{terminal}」 작업 끝 ({branch})\n\n{last_answer}' }, freq: 'every' },
     { group: '결과에 남기기', name: '승인 요청 남기기', event: 'wait', cond: none, scope: all, action: { kind: 'result', text: '「{terminal}」 승인 대기: {tool} {command}{file}' }, freq: 'every' },
