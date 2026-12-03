@@ -1,6 +1,6 @@
 ---
 name: diagram
-description: Use in this repository whenever something is easier to grasp as a picture than as prose — a flow across several files or steps, branching rules, state changes, before/after of a change, option or provider comparisons, dates and deadlines, worked number examples, or a map of where a feature is used — and whenever the user says 「그림」, 「다이어그램」, 「표로」, 「차트」, 「캔버스」, 「미리보기」, 「한눈에」, 「이해가 안 돼」, 「헷갈려」, 「워크플로우 설명해줘」. Also use it at the start of work on a topic (to check private/index.html and its past editions in private/history/ before re-explaining or re-deriving it), after changing code that a section depicts, and when the work moves to an unrelated topic (start a new edition and move the old one to private/history/). private/index.html is the user's accumulating visual reference — use it instead of publishing an Artifact, even when the user does not mention the file.
+description: Use in this repository whenever something is easier to grasp as a picture than as prose — a flow across several files or steps, branching rules, state changes, before/after of a change, option or provider comparisons, dates and deadlines, worked number examples, or a map of where a feature is used — and whenever the user says 「그림」, 「다이어그램」, 「표로」, 「차트」, 「3D」, 「입체」, 「캔버스」, 「미리보기」, 「한눈에」, 「이해가 안 돼」, 「헷갈려」, 「워크플로우 설명해줘」. Also use it at the start of work on a topic (to check private/index.html and its past editions in private/history/ before re-explaining or re-deriving it), after changing code that a section depicts, and when the work moves to an unrelated topic (start a new edition and move the old one to private/history/). private/index.html is the user's accumulating visual reference — use it instead of publishing an Artifact, even when the user does not mention the file.
 ---
 
 # 작업 참고 그림 (private/index.html)
@@ -74,10 +74,29 @@ description: Use in this repository whenever something is easier to grasp as a p
 
 - `id` 는 영문 소문자-하이픈, 주제가 같으면 늘 같은 id. 상태는 `current`(현재) · `stale`(낡음 — 다시 확인 전) · `removed`(지운 기능 — 기록용). 목차 딱지는 상태와 맞춘다(`pill st-current` 현재 · `pill st-stale` 낡음 · `pill st-removed` 지움).
 - 절 안의 묶음은 `<div class="block">` — 절 안에 절을 두지 않는다.
-- 그리는 부품(쓰는 법은 `assets/skeleton.html` 의 `<style>` 맨 위 주석): `.lane`(세로 흐름, 왼쪽에 「누가」, 상자는 `.node`, 사이는 `.down`) · `.flow`(짧은 가로 흐름, 사이는 `.arrow`) · `.branch`(갈래 둘, `.if` 로 조건) · `.two`(나란히 — 전·후 견주기) · `table`(넓으면 `.scroll` 로 감싸기) · `pre`(요청·응답 꼴) · `.pill` · `.verdict`(결론 상자) · `.note-fact`/`.note-guess`(사실·추정). 더 필요하면 인라인 SVG.
+- 그리는 부품(쓰는 법은 `assets/skeleton.html` 의 `<style>` 맨 위 주석): `.lane`(세로 흐름, 왼쪽에 「누가」, 상자는 `.node`, 사이는 `.down`) · `.flow`(짧은 가로 흐름, 사이는 `.arrow`) · `.branch`(갈래 둘, `.if` 로 조건) · `.two`(나란히 — 전·후 견주기) · `table`(넓으면 `.scroll` 로 감싸기) · `pre`(요청·응답 꼴) · `.pill` · `.verdict`(결론 상자) · `.note-fact`/`.note-guess`(사실·추정). 더 필요하면 인라인 SVG. 공간 배치처럼 평면으로 안 되는 것은 아래 「3D 가 필요할 때」.
 - 색은 뜻으로만 쓴다: 초록(`.ok`) = 정상·저장됨, 주황(`.warn`) = 주의·추정, 빨강(`.bad`) = 막힘, 빨강 점선(`.none`) = 없음, 파랑(`.ext`) = 바깥 시스템. 밝은·어두운 화면 모두 뼈대가 맞춘다.
 - 바깥 스크립트·폰트·이미지(CDN)를 불러오지 않는다 — 미리보기는 네트워크 없이도 그려져야 한다.
 - 말투는 사용자 보고와 같다: 쉬운 말, 짧게, 동그라미 번호(①)·내부 기호·섹션 번호로 설명하지 않는다.
+
+## 3D 가 필요할 때 (Blender)
+
+평면 그림으로는 위치·크기·겹침이 헷갈리는 것만 3D 로 그린다: 실제 공간의 배치(서버실·매장·창고·기기), 부품이 맞물리는 모양, 3D 데이터·모델의 생김새, 높이까지 견줘야 하는 값. 흐름·갈래·전후 비교는 3D 로 그리지 않는다 — 평면 부품이 더 빨리 읽힌다.
+
+1. Blender 가 있는지 본다: `blender --version`, 없으면 `python3 -c "import bpy"`. 둘 다 없으면 설치하지 말고 사용자에게 알린 뒤 인라인 SVG(비스듬히 본 상자)로 대신 그린다. 설치는 사용자가 정한다.
+2. 장면을 `private/3d/<절 id>.json` 에 적는다. 꼴은 `scripts/scene3d.py` 맨 위 설명: 상자·원기둥·원뿔·공·바닥·화살표·글자의 위치와 크기, 시점(`views`), 돌려 보기 장수(`turn`). 색은 그림과 같은 뜻으로 쓴다(`ok`·`warn`·`bad`·`ext`·`none`·`plain`·`floor`).
+3. 프로젝트 루트에서 렌더한다:
+   ```bash
+   blender -b --factory-startup --python <이 스킬 폴더>/scripts/scene3d.py -- --spec private/3d/<id>.json --out private/3d/<id>
+   ```
+   `bpy` 모듈만 있으면 `python3 <이 스킬 폴더>/scripts/scene3d.py --spec private/3d/<id>.json --out private/3d/<id>`. 기본 렌더러는 Cycles(CPU, GPU 없이 되고 한 장에 몇 초). GPU 가 있으면 장면에 `"engine": "workbench"` 로 더 빨라진다.
+4. 스크립트가 끝에 찍는 HTML 을 절의 그림 자리에 그대로 넣는다 — 시점별 사진과, `turn` 을 주면 끌어서 돌려 보는 막대.
+5. `check` 는 그림 파일이 있는지도 본다. 장면이 바뀌면 JSON 을 고치고 다시 렌더한다.
+
+- 사진은 `private/3d/` 에 쌓인다. 지난 판이 가리키므로 판을 바꿔도 지우지 않는다(`edition` 이 지난 판의 경로를 `../3d/` 로 맞춘다). 한 장 300KB 안팎이라 `turn` 은 6~12장이면 충분하다.
+- 한글 글자는 한글 글꼴이 있어야 찍힌다(맑은 고딕·Noto CJK·나눔고딕·Apple SD 고딕 네오를 찾아 쓰거나, 장면에 `"font": "<글꼴 경로>"`). 없으면 그 글자는 빠지니 이름은 절의 글(한 줄 요약·범례)에 적는다.
+- 위 도형으로 안 되는 장면은 `private/3d/<id>.py` 에 bpy 스크립트를 직접 쓰되, 같은 파일 이름(`<id>-<시점>.png`)과 투명 배경을 지킨다.
+- `"glb": true` 면 `private/3d/<id>.glb` 도 만든다(다른 3D 도구에서 열어 볼 때; 페이지에는 쓰지 않음).
 
 ## 낡았는지 보기
 

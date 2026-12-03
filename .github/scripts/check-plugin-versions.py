@@ -6,7 +6,7 @@ and only updates it when `version` in `.claude-plugin/plugin.json` changes,
 so a change shipped under the same version never reaches installed users.
 
 claude-code/plugin-versions.json records, per plugin under
-claude-code/plugins/, the version and a hash of its git-tracked files
+claude-code/plugins/, the version and a hash of its files (tracked, or new and not ignored)
 (plugin.json itself left out). The check fails when the files no longer
 match the hash at the recorded version (bump the version), or when the
 version moved without the record (run --update).
@@ -27,8 +27,11 @@ RECORD = ROOT / "claude-code" / "plugin-versions.json"
 
 
 def tracked(directory):
-    out = subprocess.run(["git", "ls-files", "-z", "--", str(directory)], cwd=ROOT, capture_output=True, check=True).stdout
-    return sorted(p for p in out.decode().split("\0") if p)
+    # Tracked files plus new ones not yet added (ignored files left out), so
+    # the record is the same before and after `git add`.
+    out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", str(directory)],
+                         cwd=ROOT, capture_output=True, check=True).stdout
+    return sorted(set(p for p in out.decode().split("\0") if p))
 
 
 def plugin_state(plugin_dir):
