@@ -1,6 +1,6 @@
 ---
 name: diagram
-description: Keeps private/index.html, the user's accumulating visual reference, as one HTML page per topic with past editions in private/history/. Use whenever something is easier to grasp as a picture than as prose (a flow across several files or steps, branching rules, state changes, before and after a change, comparisons, dates and deadlines, worked number examples), when the user asks for a picture, diagram, table, chart, or 「그림」, 「다이어그램」, 「표로」, 「한눈에」, 「이해가 안 돼」, at the start of work on a topic (check the page and its past editions first), after changing code a section depicts, and when work moves to an unrelated topic.
+description: Keeps private/index.html, the user's accumulating visual reference, as one HTML page per topic with past editions in private/history/. Use whenever something is easier to grasp as a picture than as prose (a flow across several files or steps, branching rules, state changes, before and after a change, comparisons, dates and deadlines, worked number examples), when the user asks for a picture, diagram, table, chart, a 3D view, or 「그림」, 「다이어그램」, 「표로」, 「한눈에」, 「이해가 안 돼」, at the start of work on a topic (check the page and its past editions first), after changing code a section depicts, and when work moves to an unrelated topic.
 ---
 
 # Diagram (private/index.html)
@@ -74,10 +74,29 @@ Tool: `python3 <this skill's folder>/scripts/notes.py <command>`, run from the p
 
 - `id` is lowercase-hyphenated and stays the same for the same topic. Status is `current`, `stale` (not re-checked), or `removed` (a deleted feature, kept as a record); the contents pill matches it (`pill st-current`, `pill st-stale`, `pill st-removed`).
 - Group inside a section with `<div class="block">`; never nest sections.
-- Parts (usage in the comment at the top of the skeleton's `<style>`): `.lane` (vertical flow, "who" on the left, boxes `.node`, joins `.down`), `.flow` (short horizontal flow, joins `.arrow`), `.branch` (two branches, conditions `.if`), `.two` (side by side, before and after), `table` (wrap wide ones in `.scroll`), `pre` (request and response shapes), `.pill`, `.verdict`, `.note-fact` / `.note-guess`. Use inline SVG for anything else.
+- Parts (usage in the comment at the top of the skeleton's `<style>`): `.lane` (vertical flow, "who" on the left, boxes `.node`, joins `.down`), `.flow` (short horizontal flow, joins `.arrow`), `.branch` (two branches, conditions `.if`), `.two` (side by side, before and after), `table` (wrap wide ones in `.scroll`), `pre` (request and response shapes), `.pill`, `.verdict`, `.note-fact` / `.note-guess`. Use inline SVG for anything else; for what a flat drawing cannot show, such as a layout in space, see "When 3D helps" below.
 - Color carries meaning only: green `.ok` normal or stored, orange `.warn` caution or guess, red `.bad` blocked, red dashed `.none` missing, blue `.ext` outside system. The skeleton handles light and dark.
 - Load no outside scripts, fonts, or images: the page must render offline.
 - Plain words, short, in the user's language. No circled numbers or internal codes.
+
+## When 3D helps (Blender)
+
+Draw in 3D only what a flat drawing makes confusing: a layout in real space (server room, shop floor, warehouse, devices), how parts fit together, the shape of 3D data or a model, or values compared by height. Keep flows, branches and before/after comparisons flat; flat parts read faster.
+
+1. Check for Blender: `blender --version`, else `python3 -c "import bpy"`. If neither is there, do not install it: tell the user and draw an inline SVG (boxes seen at an angle) instead. Installing is the user's decision.
+2. Describe the scene in `private/3d/<section id>.json`. The format is at the top of `scripts/scene3d.py`: boxes, cylinders, cones, spheres, floors, arrows and labels with position and size, views (`views`), and frames for a turn (`turn`). Colors carry the page's meanings (`ok`, `warn`, `bad`, `ext`, `none`, `plain`, `floor`).
+3. Render from the project root:
+   ```bash
+   blender -b --factory-startup --python <this skill's folder>/scripts/scene3d.py -- --spec private/3d/<id>.json --out private/3d/<id>
+   ```
+   With only the `bpy` module: `python3 <this skill's folder>/scripts/scene3d.py --spec private/3d/<id>.json --out private/3d/<id>`. The default renderer is Cycles on the CPU (no GPU needed, seconds per image); with a GPU, `"engine": "workbench"` in the scene is faster.
+4. Paste the HTML the script prints at the end where the section's drawing goes: one image per view and, with `turn`, a slider that turns the scene.
+5. `check` also confirms the images exist. When the scene changes, edit the JSON and render again.
+
+- Images collect in `private/3d/`. Past editions point at them, so keep them when starting a new edition (`edition` rewrites the past edition's paths to `../3d/`). An image is about 300 KB; 6 to 12 frames are enough for `turn`.
+- Labels in non-Latin scripts need a font that has them (common system fonts are looked up, or `"font": "<path>"` in the scene); without one the label is skipped, so name things in the section's text too.
+- For scenes the shapes above cannot make, write a bpy script in `private/3d/<id>.py`, keeping the same file names (`<id>-<view>.png`) and a transparent background.
+- `"glb": true` also writes `private/3d/<id>.glb`, for opening in other 3D tools (the page does not use it).
 
 ## Is it stale?
 

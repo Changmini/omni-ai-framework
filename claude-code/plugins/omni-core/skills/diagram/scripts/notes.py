@@ -366,7 +366,10 @@ def cmd_edition(a):
         dest = unique(HISTORY_DIR / f"{stamp()}-{old_slug or 'edition'}.html")
         shutil.move(str(INDEX), dest)
         # The past edition's own "지난 판" links point to history/…; from inside history/ they are siblings.
-        dest.write_text(re.sub(r'href="history/', 'href="', read(dest)), encoding="utf-8")
+        # Its 3D renders stay in private/3d/, one folder up from history/.
+        moved = re.sub(r'href="history/', 'href="', read(dest))
+        moved = re.sub(r'(["\'])3d/', r'\g<1>../3d/', moved)
+        dest.write_text(moved, encoding="utf-8")
         print(f"지난 판으로 옮김: {shown(dest)}")
     write_index(skeleton(a.slug, a.title))
     print(f"새 판: {a.title} [{a.slug}] — template 으로 첫 절을 넣으세요")
@@ -515,6 +518,14 @@ def cmd_check(a):
     for m in re.finditer(r'(?:\bsrc\s*=\s*["\']\s*(?:https?:)?//|<link\b[^>]*href\s*=\s*["\']\s*(?:https?:)?//|url\(\s*["\']?\s*(?:https?:)?//|@import\s+["\']?(?:url\()?\s*["\']?(?:https?:)?//)', text, re.I):
         line = text.count("\n", 0, m.start()) + 1
         problems.append(f"바깥 자원을 불러옴 ({line}줄) — 미리보기는 네트워크 없이 그려져야 함")
+    # Files next to the page (3D renders in 3d/ and the like) must exist.
+    for m in re.finditer(r'\bsrc\s*=\s*["\']([^"\'#?]+)', text, re.I):
+        ref = m.group(1).strip()
+        if not ref or re.match(r'(?:[a-z][a-z0-9+.-]*:|/)', ref, re.I):
+            continue
+        if not (INDEX.parent / ref).exists():
+            line = text.count("\n", 0, m.start()) + 1
+            problems.append(f"없는 파일을 가리킴 ({line}줄): {ref} — 3D 그림이면 scene3d.py 를 다시 실행")
     plain = visible(text)
     seen = set()
     for label, rx, keep in SENSITIVE:
