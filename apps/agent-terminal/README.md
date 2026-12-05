@@ -329,6 +329,7 @@ Claude에게 "결제 흐름을 다이어그램으로 그려줘", "응답 시간�
 
 - **클라우드 세션(claude.ai/code 등)**: 원격 세션은 플러그인을 설치하지 않습니다. 스킬을 프로젝트에 복사해 커밋하면 됩니다: `~/omni-ai-framework/claude-code/scripts/vendor-plugins.py <프로젝트> omni-core` → `<프로젝트>/.claude/skills/diagram/`가 생깁니다(세션 안에서는 `/diagram`).
 - **업데이트**: 로컬 폴더로 등록한 마켓플레이스는 그 폴더를 바로 읽습니다. `git -C ~/omni-ai-framework pull` 후 Claude 세션을 새로 열거나 세션 안에서 `/reload-plugins`. (`claude plugin update`는 "업데이트할 것 없음"이라고 알려 줍니다.) 클라우드용 복사본은 `vendor-plugins.py`를 다시 실행해 커밋합니다.
+- **누구나 알아보게:** `diagram` 스킬은 그 분야를 모르는 사람(아이도)이 보고 알 수 있게, 글보다 그림 위주로 생활 말과 생활 도형(사람·창구·줄·서랍·선반·구름·자물쇠·신호등 등 34개)으로 그립니다.
 - **3D:** 공간 배치처럼 평면으로 헷갈리는 것은 `diagram` 스킬이 Blender(있을 때)로 3D 사진을 렌더해 `private/3d/`에 두고 그림에 넣습니다(시점별 사진과 끌어서 돌려 보는 막대). Blender가 없으면 평면 그림으로 대신합니다.
 - 설치하지 않아도 앱의 미리보기는 동작합니다. 그때는 Claude에게 "private/index.html에 그려줘"라고 직접 말해야 하고, 판·절로 쌓는 규칙은 적용되지 않습니다.
 

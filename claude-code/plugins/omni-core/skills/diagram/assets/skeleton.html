@@ -19,6 +19,12 @@
     넓은 표     <div class="scroll"><table>…</table></div>
     딱지        <span class="pill ok">쓰임</span>
     사실·추정   <span class="note-fact">확인</span> · <span class="note-guess">추정</span>
+    생활 도형   <svg class="ico ok" viewBox="0 0 48 48"><use href="#s-db"/></svg>  (도형 목록: assets/shapes.svg, 이 페이지 맨 위에 들어 있음)
+    그림 이야기 <div class="story">
+                  <div class="step"><svg class="ico" viewBox="0 0 48 48"><use href="#s-person"/></svg><b>손님</b>주문을 넣는다</div>
+                  <span class="go">→</span>
+                  <div class="step"><svg class="ico ok" viewBox="0 0 48 48"><use href="#s-cabinet"/></svg><b>주문 서랍</b>주문서를 넣어 둔다</div>
+                </div>
     색의 뜻: ok 초록 = 정상·저장됨 · warn 주황 = 주의·추정 · bad 빨강 = 막힘 · none 빨강 점선 = 없음 · ext 파랑 = 바깥 시스템
   */
   :root {
@@ -48,6 +54,14 @@
   .dim { color: var(--dim); font-size: 13px; }
   .mono { font-family: var(--mono); font-size: 13px; }
   svg, img { max-width: 100%; height: auto; }
+  /* 생활 도형과 그림 이야기: 도형 하나에 이름 하나, 글은 한두 마디 */
+  .ico { width: 48px; height: 48px; color: var(--ink); flex: none; vertical-align: middle; }
+  .ico.ok { color: var(--ok); } .ico.warn { color: var(--warn); } .ico.bad { color: var(--err); } .ico.ext { color: var(--blue); }
+  .ico.big { width: 72px; height: 72px; }
+  .story { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; }
+  .story .step { display: flex; flex-direction: column; align-items: center; text-align: center; width: 104px; font-size: 13px; color: var(--dim); }
+  .story .step b { color: var(--ink); font-size: 14px; }
+  .story .go { align-self: center; margin-top: -18px; color: var(--dim); font-size: 22px; }
 
   /* 참고서 틀: 머리·목차·지난 판·절 */
   header.top { margin-bottom: 18px; }
@@ -123,6 +137,7 @@
 </style>
 </head>
 <body>
+__SHAPES__
 <main data-edition="__SLUG__" data-edition-title="__TITLE__" data-edition-start="__DATE__">
   <header class="top">
     <h1>작업 참고 그림</h1>

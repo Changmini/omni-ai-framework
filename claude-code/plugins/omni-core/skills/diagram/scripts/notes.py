@@ -9,13 +9,15 @@ the command); its backups and past editions sit next to it, in
   notes.py init [<slug> "<title>"]      create the skeleton if there is no file
   notes.py toc                          the current edition and its sections
   notes.py backup                       copy the file to .index-backup/ (newest 15 kept)
+  notes.py shapes                       put the everyday shapes (assets/shapes.svg) in the page, or refresh them
   notes.py template <id> "<title>"      print a contents line and a section to paste
   notes.py edition <slug> "<title>"     move the current edition to history/, start a new one
   notes.py history [<word>]             list past editions (those mentioning <word>)
   notes.py history --sync               rewrite the "지난 판" list from history/
   notes.py check [--allow-remove] [--against <file>]
                                         structure, unclosed tags, contents, links, outside
-                                        resources, values that must not be there, changes
+                                        resources, missing pictures and shapes, values that
+                                        must not be there, changes
                                         since the last backup (or <file>)
 
 Standard library only (Python 3.9+). Exit status 1 when check finds a problem.
@@ -41,6 +43,7 @@ except Exception:  # no tz database: fixed +09:00
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SKELETON = SKILL_DIR / "assets" / "skeleton.html"
+SHAPES = SKILL_DIR / "assets" / "shapes.svg"  # everyday shapes, <use href="#s-…">
 BACKUPS_KEPT = 15
 STATUS = {"current": ("현재", "st-current"), "stale": ("낡음", "st-stale"), "removed": ("지움", "st-removed")}
 # Contents-line pill classes that mean each status (st-* from the template; ok/warn/bad also read).
@@ -250,7 +253,8 @@ def history_list_html() -> str:
 def skeleton(slug: str, title: str) -> str:
     out = SKELETON.read_text(encoding="utf-8")
     for k, v in (("__SLUG__", html.escape(slug)), ("__TITLE__", html.escape(title)),
-                 ("__DATE__", today()), ("__HISTORY__", history_list_html())):
+                 ("__DATE__", today()), ("__HISTORY__", history_list_html()),
+                 ("__SHAPES__", SHAPES.read_text(encoding="utf-8").strip())):
         out = out.replace(k, v)
     return out
 
@@ -297,6 +301,29 @@ def cmd_init(a):
         return 2
     write_index(skeleton(slug, title))
     print(f"만듦: {shown(INDEX)} (판 {slug})")
+    return 0
+
+
+SHAPES_BLOCK = re.compile(r'<svg class="shapes".*?</svg>', re.S)
+
+
+def cmd_shapes(_a):
+    """Puts the everyday shapes (assets/shapes.svg) at the top of the page, or refreshes them."""
+    if not INDEX.exists():
+        return no_file()
+    do_backup()
+    text = read(INDEX)
+    block = SHAPES.read_text(encoding="utf-8").strip()
+    if SHAPES_BLOCK.search(text):
+        text = SHAPES_BLOCK.sub(lambda _m: block, text, count=1)
+        print("생활 도형을 새것으로 바꿈")
+    elif "<body>" in text:
+        text = text.replace("<body>", "<body>\n" + block, 1)
+        print("생활 도형을 페이지 맨 위에 넣음")
+    else:
+        print("<body> 가 없어 넣지 못함", file=sys.stderr)
+        return 1
+    write_index(text)
     return 0
 
 
@@ -518,6 +545,10 @@ def cmd_check(a):
     for m in re.finditer(r'(?:\bsrc\s*=\s*["\']\s*(?:https?:)?//|<link\b[^>]*href\s*=\s*["\']\s*(?:https?:)?//|url\(\s*["\']?\s*(?:https?:)?//|@import\s+["\']?(?:url\()?\s*["\']?(?:https?:)?//)', text, re.I):
         line = text.count("\n", 0, m.start()) + 1
         problems.append(f"바깥 자원을 불러옴 ({line}줄) — 미리보기는 네트워크 없이 그려져야 함")
+    # Every everyday shape the page uses must be defined in it.
+    defined = set(re.findall(r'<symbol id="(s-[a-z-]+)"', text))
+    for name in sorted(set(re.findall(r'href="#(s-[a-z-]+)"', text)) - defined):
+        problems.append(f"정의되지 않은 도형: #{name} — shapes 로 생활 도형을 넣거나 assets/shapes.svg 의 이름을 쓰세요")
     # Files next to the page (3D renders in 3d/ and the like) must exist.
     for m in re.finditer(r'\bsrc\s*=\s*["\']([^"\'#?]+)', text, re.I):
         ref = m.group(1).strip()
@@ -564,6 +595,7 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("init", parents=[common]); p.add_argument("slug", nargs="?"); p.add_argument("title", nargs="?"); p.set_defaults(fn=cmd_init)
     sub.add_parser("toc", parents=[common]).set_defaults(fn=cmd_toc)
     sub.add_parser("backup", parents=[common]).set_defaults(fn=cmd_backup)
+    sub.add_parser("shapes", parents=[common]).set_defaults(fn=cmd_shapes)
     p = sub.add_parser("template", parents=[common]); p.add_argument("id"); p.add_argument("title"); p.set_defaults(fn=cmd_template)
     p = sub.add_parser("edition", parents=[common]); p.add_argument("slug"); p.add_argument("title"); p.set_defaults(fn=cmd_edition)
     p = sub.add_parser("history", parents=[common]); p.add_argument("word", nargs="?"); p.add_argument("--sync", action="store_true"); p.set_defaults(fn=cmd_history)
