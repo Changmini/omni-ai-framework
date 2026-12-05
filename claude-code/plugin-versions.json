@@ -1,7 +1,7 @@
 {
   "omni-core": {
-    "version": "0.6.0",
-    "files": "660dd1d029c6edff27e0f8cc765bfd672e500bbcdc402cb3f2b80919b238c641"
+    "version": "0.7.0",
+    "files": "b353fd1f9663fd8c53e83f58cdfa9b5232e2a87ae9c72c3ec979169383adda96"
   },
   "omni-guardrails": {
     "version": "0.1.0",

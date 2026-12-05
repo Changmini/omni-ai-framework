@@ -1,6 +1,6 @@
 ---
 name: diagram
-description: Keeps private/index.html, the user's accumulating visual reference, as one HTML page per topic with past editions in private/history/. Use whenever something is easier to grasp as a picture than as prose (a flow across several files or steps, branching rules, state changes, before and after a change, comparisons, dates and deadlines, worked number examples), when the user asks for a picture, diagram, table, chart, a 3D view, or 「그림」, 「다이어그램」, 「표로」, 「한눈에」, 「이해가 안 돼」, at the start of work on a topic (check the page and its past editions first), after changing code a section depicts, and when work moves to an unrelated topic.
+description: Keeps private/index.html, the user's accumulating visual reference, as one HTML page per topic with past editions in private/history/. Use whenever something is easier to grasp as a picture than as prose (a flow across several files or steps, branching rules, state changes, before and after a change, comparisons, dates and deadlines, worked number examples), when the user asks for a picture, diagram, table, chart, a 3D view, or 「그림」, 「다이어그램」, 「표로」, 「한눈에」, 「이해가 안 돼」, at the start of work on a topic (check the page and its past editions first), after changing code a section depicts, and when work moves to an unrelated topic. Draws picture first, with everyday shapes and plain words, so anyone new to the field, even a child, can follow it.
 ---
 
 # Diagram (private/index.html)
@@ -12,6 +12,15 @@ description: Keeps private/index.html, the user's accumulating visual reference,
 - What prose forces the reader to redraw in their head (flows across files, branching conditions, state changes, before and after) is drawn here once and reused in later sessions.
 - So **never overwrite carelessly.** Within an edition, add a section or change only that section; a new edition keeps the old one whole in `history/`.
 - `private/` stays out of version control. If it is not ignored, add it to `.git/info/exclude`. Do not commit or publish it.
+
+## Drawings anyone can follow
+
+Draw for someone who has never seen the field. A colleague who does not code, or a child, should be able to look at the drawing alone and say who does what, where it goes, and how it ends. That is what lets the next session and the user reuse it without explaining it again.
+
+- **Picture first, words as labels.** The drawing is the section's body. Words are a label on each shape (two or three words), one short line, and the summary line at the top. When a paragraph wants to be written, first look for a way to turn it into shapes, arrows, color and position.
+- **Everyday words, compared to scenes close to the work.** Use the words someone who has lived through the task would use, not jargon. Pick comparisons from everyday scenes near the field: a checkout counter and a receipt for orders and payment, a parcel for a deployment, a line of people for a queue, a shelf within reach for a cache, a key for permissions. A comparison from far away (a network explained as cooking) brings the wrong ideas along and confuses.
+- **A term once, after the everyday word.** A term the reader must learn goes in parentheses the first time only, as in "order drawer (database)". File and function names and line numbers go in the evidence list, not the drawing.
+- **One story per drawing.** A drawing answers one question; two stories make two drawings.
 
 ## When to use it
 
@@ -33,7 +42,7 @@ description: Keeps private/index.html, the user's accumulating visual reference,
 
 ## Keep it light
 
-Drawing must not outgrow the work. A section needs a few key files as evidence; no screenshots, screen checks, or extra test scripts. One `check` is the whole verification.
+The drawing is the center, but drawing must not outgrow the work. A section needs a few key files as evidence; no screenshots, screen checks, or extra test scripts. One `check` is the whole verification.
 
 ## Same edition or a new one?
 
@@ -74,14 +83,61 @@ Tool: `python3 <this skill's folder>/scripts/notes.py <command>`, run from the p
 
 - `id` is lowercase-hyphenated and stays the same for the same topic. Status is `current`, `stale` (not re-checked), or `removed` (a deleted feature, kept as a record); the contents pill matches it (`pill st-current`, `pill st-stale`, `pill st-removed`).
 - Group inside a section with `<div class="block">`; never nest sections.
-- Parts (usage in the comment at the top of the skeleton's `<style>`): `.lane` (vertical flow, "who" on the left, boxes `.node`, joins `.down`), `.flow` (short horizontal flow, joins `.arrow`), `.branch` (two branches, conditions `.if`), `.two` (side by side, before and after), `table` (wrap wide ones in `.scroll`), `pre` (request and response shapes), `.pill`, `.verdict`, `.note-fact` / `.note-guess`. Use inline SVG for anything else; for what a flat drawing cannot show, such as a layout in space, see "When 3D helps" below.
+- Parts (usage in the comment at the top of the skeleton's `<style>`): everyday shapes `.ico` (see "Choosing shapes" below), `.story` (a picture story: shape, name and one line, joined by →), `.lane` (vertical flow, "who" on the left, boxes `.node`, joins `.down`), `.flow` (short horizontal flow, joins `.arrow`), `.branch` (two branches, conditions `.if`), `.two` (side by side, before and after), `table` (wrap wide ones in `.scroll`), `pre` (request and response shapes), `.pill`, `.verdict`, `.note-fact` / `.note-guess`. Use inline SVG for anything else; for what a flat drawing cannot show, such as a layout in space, see "When 3D helps" below.
 - Color carries meaning only: green `.ok` normal or stored, orange `.warn` caution or guess, red `.bad` blocked, red dashed `.none` missing, blue `.ext` outside system. The skeleton handles light and dark.
 - Load no outside scripts, fonts, or images: the page must render offline.
-- Plain words, short, in the user's language. No circled numbers or internal codes.
+- Words follow "Drawings anyone can follow" above, in the user's language. No circled numbers or internal codes.
+
+## Choosing shapes
+
+Pick, from things the reader has seen in daily life, the one that **does the same job** as the concept, so that someone new can guess the role from the shape alone.
+
+34 everyday shapes are in `assets/shapes.svg`, and every new edition starts with them (run `shapes` to add them to an older one). Use one as `<svg class="ico" viewBox="0 0 48 48"><use href="#s-db"/></svg>`; color by meaning with `ok`, `warn`, `bad`, `ext`; `big` makes it larger.
+
+| For | Shape | Seen in daily life as |
+| --- | --- | --- |
+| a person, user, customer | `s-person`, `s-people` | a person |
+| things waiting their turn (a queue) | `s-queue` | a line of people |
+| where requests are handled (server, service) | `s-shop` | a counter serving customers |
+| another company, an outside service | `s-cloud`, `s-building` | outside our building |
+| a screen, an app | `s-screen` | a phone in hand |
+| work that runs by itself | `s-gear` | a turning gear |
+| where things are kept (database, file storage) | `s-db`, `s-cabinet` | a drum, a chest of drawers |
+| kept close to grab quickly (cache) | `s-shelf` | a shelf within reach |
+| a bundle passed around (data, package) | `s-box` | a box |
+| a request, record, document | `s-paper` | a sheet of paper |
+| a notice, message | `s-mail`, `s-bell` | a letter, a bell |
+| money, payment | `s-coin` | a coin |
+| sending out, deploying | `s-truck` | a delivery truck |
+| deleting | `s-trash` | a bin |
+| locks, permissions, sign-in | `s-lock`, `s-key`, `s-door` | a padlock, key, door |
+| a choice (condition) | `s-sign` | a signpost at a fork |
+| a state (on, waiting, stopped) | `s-light` | a traffic light |
+| done, refused | `s-check`, `s-cross` | ✓, ✕ |
+| time, deadlines | `s-clock`, `s-calendar` | a clock, a calendar |
+| repeating | `s-loop` | arrows going round |
+| comparing | `s-scale` | a balance |
+| filtering | `s-funnel` | a funnel |
+| searching | `s-search` | a magnifier |
+| layers, stacking | `s-layers` | stacked plates |
+| parent and child (hierarchy) | `s-tree` | a branching tree |
+| connections | `s-link` | joined dots |
+
+- One shape keeps one meaning across the page; a shape that changes meaning makes the reader learn it again.
+- When no shape fits, draw the everyday object that does the job as inline SVG (48×48, stroke 2.5, `currentColor`).
+- Give meaning to **position and size** too: left to right is order, things placed close are used together, size or height is amount, a shape inside a box is contained in it.
+- Match the drawing's form to the concept:
+  - steps in order: a picture story (`.story`); with more than five steps, or when who does each step matters, a vertical flow (`.lane`) with shapes beside the boxes
+  - a choice: a signpost and two branches (`.branch`)
+  - time and deadlines: a calendar and clock on a horizontal timeline
+  - comparing amounts: bar heights or counts of stacked boxes (SVG); shares as a divided circle
+  - parent and child, containment: a tree, boxes inside boxes
+  - layers, stacking, a layout seen from above: boxes drawn at an angle (SVG); when the real space or shape must be turned around, "When 3D helps" below
+  - before and after: the same drawing twice side by side (`.two`), colored only where it changed
 
 ## When 3D helps (Blender)
 
-Draw in 3D only what a flat drawing makes confusing: a layout in real space (server room, shop floor, warehouse, devices), how parts fit together, the shape of 3D data or a model, or values compared by height. Keep flows, branches and before/after comparisons flat; flat parts read faster.
+Light depth needs only SVG: layers, stacks and layouts seen from above are boxes drawn at an angle (a diamond top and two sides). Use Blender when the space or shape must look real. Draw in 3D only what a flat drawing makes confusing: a layout in real space (server room, shop floor, warehouse, devices), how parts fit together, the shape of 3D data or a model, or values compared by height. Keep flows, branches and before/after comparisons flat; flat parts read faster.
 
 1. Check for Blender: `blender --version`, else `python3 -c "import bpy"`. If neither is there, do not install it: tell the user and draw an inline SVG (boxes seen at an angle) instead. Installing is the user's decision.
 2. Describe the scene in `private/3d/<section id>.json`. The format is at the top of `scripts/scene3d.py`: boxes, cylinders, cones, spheres, floors, arrows and labels with position and size, views (`views`), and frames for a turn (`turn`). Colors carry the page's meanings (`ok`, `warn`, `bad`, `ext`, `none`, `plain`, `floor`).

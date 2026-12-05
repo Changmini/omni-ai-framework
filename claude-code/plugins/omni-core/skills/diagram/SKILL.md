@@ -1,6 +1,6 @@
 ---
 name: diagram
-description: Use in this repository whenever something is easier to grasp as a picture than as prose — a flow across several files or steps, branching rules, state changes, before/after of a change, option or provider comparisons, dates and deadlines, worked number examples, or a map of where a feature is used — and whenever the user says 「그림」, 「다이어그램」, 「표로」, 「차트」, 「3D」, 「입체」, 「캔버스」, 「미리보기」, 「한눈에」, 「이해가 안 돼」, 「헷갈려」, 「워크플로우 설명해줘」. Also use it at the start of work on a topic (to check private/index.html and its past editions in private/history/ before re-explaining or re-deriving it), after changing code that a section depicts, and when the work moves to an unrelated topic (start a new edition and move the old one to private/history/). private/index.html is the user's accumulating visual reference — use it instead of publishing an Artifact, even when the user does not mention the file.
+description: Use in this repository whenever something is easier to grasp as a picture than as prose — a flow across several files or steps, branching rules, state changes, before/after of a change, option or provider comparisons, dates and deadlines, worked number examples, or a map of where a feature is used — and whenever the user says 「그림」, 「다이어그램」, 「표로」, 「차트」, 「3D」, 「입체」, 「캔버스」, 「미리보기」, 「한눈에」, 「이해가 안 돼」, 「헷갈려」, 「워크플로우 설명해줘」. Also use it at the start of work on a topic (to check private/index.html and its past editions in private/history/ before re-explaining or re-deriving it), after changing code that a section depicts, and when the work moves to an unrelated topic (start a new edition and move the old one to private/history/). private/index.html is the user's accumulating visual reference — use it instead of publishing an Artifact, even when the user does not mention the file. Draws picture first, with everyday shapes and plain words, so anyone new to the field — even a child — can follow it.
 ---
 
 # 작업 참고 그림 (private/index.html)
@@ -12,6 +12,15 @@ description: Use in this repository whenever something is easier to grasp as a p
 - 글로 설명하면 머릿속에서 그림을 다시 그려야 하는 것(여러 파일을 건너는 흐름, 갈래 조건, 상태 변화, 바꾸기 전·후)을 여기 그려 두면, 다음 대화·다음 세션에서도 같은 그림을 다시 쓸 수 있다.
 - 그래서 **아무렇게나 덮어쓰지 않는다.** 같은 판 안에서는 절을 더하거나 그 절만 고치고, 판을 바꿀 때는 지난 판을 `history/` 에 통째로 남긴다.
 - `private/` 는 git 밖이다 — 커밋 대상이 아니고, Artifact 로 발행하지도 않는다.
+
+## 누구나 알아보는 그림
+
+그 분야를 처음 보는 사람이 읽는다고 생각하고 그린다. 개발을 모르는 동료나 어린아이도 그림만 보고 「누가 무엇을 해서 어디로 가고, 끝에 어떻게 되는지」를 말할 수 있어야 한다. 그래야 다음 세션의 Claude 와 사용자가 다시 설명하지 않고 그림을 쓸 수 있다.
+
+- **그림이 먼저, 글은 이름표.** 절의 본문은 그림이다. 글은 도형에 붙는 이름(두세 낱말)과 한 줄 설명, 맨 위 한 줄 요약 정도로 둔다. 문단을 쓰고 싶어지면 그 문단을 도형·화살표·색·자리로 바꿀 방법을 먼저 찾는다.
+- **생활 말로, 그 일과 가까운 장면에 빗대어.** 전문 용어 대신 그 일을 겪어 본 사람이면 아는 말을 쓴다. 비유는 그 분야와 가까운 생활 장면에서 고른다: 주문·결제면 계산대와 영수증, 배포면 택배, 대기열이면 줄 서기, 캐시면 손 닿는 선반, 권한이면 열쇠. 그 분야와 동떨어진 비유(네트워크를 요리로)는 엉뚱한 연상을 불러 오히려 헷갈리게 한다.
+- **용어는 생활 말 뒤에 한 번.** 꼭 알아야 할 용어는 처음 나올 때 「주문 서랍(데이터베이스)」처럼 괄호에 한 번만 붙인다. 파일·함수 이름과 줄 번호는 그림이 아니라 「근거」 칸에 둔다.
+- **그림 하나에 이야기 하나.** 한 그림은 한 질문에만 답한다. 이야기가 둘이면 그림을 둘로 나눈다.
 
 ## 언제 쓰나
 
@@ -33,7 +42,7 @@ description: Use in this repository whenever something is easier to grasp as a p
 
 ## 가볍게
 
-그리는 일이 본 작업보다 커지지 않게 한다. 절 하나에 근거는 핵심 파일 몇 개면 되고, 브라우저 캡처·화면 확인·별도 시험 스크립트는 만들지 않는다. 점검은 `check` 한 번이면 된다.
+그림이 중심이지만 그리는 일이 본 작업보다 커지지 않게 한다. 절 하나에 근거는 핵심 파일 몇 개면 되고, 브라우저 캡처·화면 확인·별도 시험 스크립트는 만들지 않는다. 점검은 `check` 한 번이면 된다.
 
 ## 같은 판인가, 새 판인가
 
@@ -74,14 +83,61 @@ description: Use in this repository whenever something is easier to grasp as a p
 
 - `id` 는 영문 소문자-하이픈, 주제가 같으면 늘 같은 id. 상태는 `current`(현재) · `stale`(낡음 — 다시 확인 전) · `removed`(지운 기능 — 기록용). 목차 딱지는 상태와 맞춘다(`pill st-current` 현재 · `pill st-stale` 낡음 · `pill st-removed` 지움).
 - 절 안의 묶음은 `<div class="block">` — 절 안에 절을 두지 않는다.
-- 그리는 부품(쓰는 법은 `assets/skeleton.html` 의 `<style>` 맨 위 주석): `.lane`(세로 흐름, 왼쪽에 「누가」, 상자는 `.node`, 사이는 `.down`) · `.flow`(짧은 가로 흐름, 사이는 `.arrow`) · `.branch`(갈래 둘, `.if` 로 조건) · `.two`(나란히 — 전·후 견주기) · `table`(넓으면 `.scroll` 로 감싸기) · `pre`(요청·응답 꼴) · `.pill` · `.verdict`(결론 상자) · `.note-fact`/`.note-guess`(사실·추정). 더 필요하면 인라인 SVG. 공간 배치처럼 평면으로 안 되는 것은 아래 「3D 가 필요할 때」.
+- 그리는 부품(쓰는 법은 `assets/skeleton.html` 의 `<style>` 맨 위 주석): 생활 도형 `.ico`(아래 「도형 고르기」) · `.story`(그림 이야기: 도형 + 이름 + 한 줄, 사이에 →) · `.lane`(세로 흐름, 왼쪽에 「누가」, 상자는 `.node`, 사이는 `.down`) · `.flow`(짧은 가로 흐름, 사이는 `.arrow`) · `.branch`(갈래 둘, `.if` 로 조건) · `.two`(나란히 — 전·후 견주기) · `table`(넓으면 `.scroll` 로 감싸기) · `pre`(요청·응답 꼴) · `.pill` · `.verdict`(결론 상자) · `.note-fact`/`.note-guess`(사실·추정). 더 필요하면 인라인 SVG. 공간 배치처럼 평면으로 안 되는 것은 아래 「3D 가 필요할 때」.
 - 색은 뜻으로만 쓴다: 초록(`.ok`) = 정상·저장됨, 주황(`.warn`) = 주의·추정, 빨강(`.bad`) = 막힘, 빨강 점선(`.none`) = 없음, 파랑(`.ext`) = 바깥 시스템. 밝은·어두운 화면 모두 뼈대가 맞춘다.
 - 바깥 스크립트·폰트·이미지(CDN)를 불러오지 않는다 — 미리보기는 네트워크 없이도 그려져야 한다.
-- 말투는 사용자 보고와 같다: 쉬운 말, 짧게, 동그라미 번호(①)·내부 기호·섹션 번호로 설명하지 않는다.
+- 말은 위 「누구나 알아보는 그림」대로 쓴다. 동그라미 번호(①)·내부 기호·섹션 번호로 설명하지 않는다.
+
+## 도형 고르기
+
+도형은 읽는 사람이 생활에서 본 물건 가운데 **그 개념과 하는 일이 같은 것**을 고른다. 처음 보는 사람도 모양만 보고 역할을 짐작하게 하기 위해서다.
+
+생활 도형 34개가 `assets/shapes.svg` 에 있고 새 판에는 처음부터 들어 있다(옛 판이면 `shapes` 로 넣는다). 쓰는 법은 `<svg class="ico" viewBox="0 0 48 48"><use href="#s-db"/></svg>`, 뜻의 색은 `ok`·`warn`·`bad`·`ext`, 크게는 `big`.
+
+| 이런 것 | 도형 | 생활에서 보는 모습 |
+| --- | --- | --- |
+| 사람·사용자·손님 | `s-person` · `s-people` | 사람 |
+| 차례를 기다리는 것(대기열) | `s-queue` | 줄 서기 |
+| 요청을 받아 처리하는 곳(서버·서비스) | `s-shop` | 손님을 받는 창구 |
+| 다른 회사·바깥 서비스 | `s-cloud` · `s-building` | 우리 건물 밖 |
+| 화면·앱 | `s-screen` | 손에 든 화면 |
+| 저절로 도는 일(자동 처리) | `s-gear` | 돌아가는 톱니 |
+| 오래 두는 곳(데이터베이스·파일 저장) | `s-db` · `s-cabinet` | 통·서랍장 |
+| 빨리 꺼내려고 가까이 둔 것(캐시) | `s-shelf` | 손 닿는 선반 |
+| 주고받는 묶음(데이터·패키지) | `s-box` | 상자 |
+| 요청·기록·문서 | `s-paper` | 종이 한 장 |
+| 알림·메시지 | `s-mail` · `s-bell` | 편지·종 |
+| 돈·결제 | `s-coin` | 동전 |
+| 보내기·배포 | `s-truck` | 택배차 |
+| 지우기 | `s-trash` | 휴지통 |
+| 잠금·권한·로그인 | `s-lock` · `s-key` · `s-door` | 자물쇠·열쇠·문 |
+| 갈림(조건) | `s-sign` | 갈림길 표지판 |
+| 상태(켜짐·대기·멈춤) | `s-light` | 신호등 |
+| 됨·안 됨 | `s-check` · `s-cross` | ✓ · ✕ |
+| 시간·기한 | `s-clock` · `s-calendar` | 시계·달력 |
+| 되풀이 | `s-loop` | 도는 화살표 |
+| 견주기 | `s-scale` | 저울 |
+| 걸러 내기 | `s-funnel` | 깔때기 |
+| 찾기 | `s-search` | 돋보기 |
+| 층·쌓임 | `s-layers` | 쌓인 판 |
+| 위아래 관계(계층) | `s-tree` | 가지 뻗은 나무 |
+| 이어짐(연결) | `s-link` | 이어진 점 |
+
+- 한 페이지에서 같은 도형은 늘 같은 뜻이다. 뜻이 바뀌면 읽는 사람이 다시 배워야 한다.
+- 맞는 도형이 없으면 그 개념에 맞는 생활 물건을 인라인 SVG 로 그린다(48×48, 선 굵기 2.5, `currentColor`).
+- 모양만이 아니라 **자리와 크기에도 뜻**을 준다: 왼쪽→오른쪽은 순서, 가까이 둔 것은 함께 쓰이는 것, 크기·높이는 양, 상자 안에 넣은 것은 「안에 들어 있음」.
+- 그림의 꼴도 개념에 맞춘다:
+  - 순서가 있는 일 → 그림 이야기(`.story`). 다섯 단계가 넘거나 누가 하는지 나눠야 하면 세로 흐름(`.lane`) 상자 옆에 도형을 둔다.
+  - 갈림 → 갈림길 표지판과 두 갈래(`.branch`).
+  - 시간·기한 → 가로 시간 줄 위에 달력·시계.
+  - 양 견주기 → 막대 높이나 쌓은 상자 수(SVG), 비율은 나눈 원.
+  - 위아래·포함 → 나무 모양, 상자 안의 상자.
+  - 층·쌓임·위에서 본 배치 → 비스듬히 본 입체 상자(SVG). 실제 공간이나 모양을 돌려 봐야 하면 아래 「3D」.
+  - 바꾸기 전·후 → 같은 그림 둘을 나란히(`.two`), 바뀐 곳만 색으로.
 
 ## 3D 가 필요할 때 (Blender)
 
-평면 그림으로는 위치·크기·겹침이 헷갈리는 것만 3D 로 그린다: 실제 공간의 배치(서버실·매장·창고·기기), 부품이 맞물리는 모양, 3D 데이터·모델의 생김새, 높이까지 견줘야 하는 값. 흐름·갈래·전후 비교는 3D 로 그리지 않는다 — 평면 부품이 더 빨리 읽힌다.
+가벼운 입체는 SVG 로 충분하다: 층·쌓임·위에서 본 배치는 비스듬히 본 상자(윗면 마름모 + 옆면 둘)로 그린다. Blender 는 그보다 실제에 가까운 공간·모양이 필요할 때 쓴다. 평면 그림으로는 위치·크기·겹침이 헷갈리는 것만 3D 로 그린다: 실제 공간의 배치(서버실·매장·창고·기기), 부품이 맞물리는 모양, 3D 데이터·모델의 생김새, 높이까지 견줘야 하는 값. 흐름·갈래·전후 비교는 3D 로 그리지 않는다 — 평면 부품이 더 빨리 읽힌다.
 
 1. Blender 가 있는지 본다: `blender --version`, 없으면 `python3 -c "import bpy"`. 둘 다 없으면 설치하지 말고 사용자에게 알린 뒤 인라인 SVG(비스듬히 본 상자)로 대신 그린다. 설치는 사용자가 정한다.
 2. 장면을 `private/3d/<절 id>.json` 에 적는다. 꼴은 `scripts/scene3d.py` 맨 위 설명: 상자·원기둥·원뿔·공·바닥·화살표·글자의 위치와 크기, 시점(`views`), 돌려 보기 장수(`turn`). 색은 그림과 같은 뜻으로 쓴다(`ok`·`warn`·`bad`·`ext`·`none`·`plain`·`floor`).
