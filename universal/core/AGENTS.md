@@ -97,7 +97,6 @@ General rules:
 - All paths in this file are relative to the repository root.
 - Do not modify files under `.agents/` unless the user asks you to change the framework itself.
 - If a step requires a capability you do not have, use the fallback written next to it. If there is no fallback, tell the user what you could not do.
-- **Code graph tools, when installed**: with the gortex tools, find, read and change code and docs through gortex first; with a graphify graph, ask it only how documents connect. Order, fallbacks and which tool answers which question: `.agents/docs/code-graph-tools.md`.
 
 ## 2. Skills index
 
