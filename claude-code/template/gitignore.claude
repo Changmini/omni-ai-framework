@@ -1,3 +1,5 @@
 # Claude Code: personal, uncommitted files
 CLAUDE.local.md
 .claude/settings.local.json
+# graphify's local knowledge graph (rebuilt on demand, never shared)
+graphify-out/

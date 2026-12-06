@@ -97,6 +97,8 @@ gortex의 `gortex install`·`gortex init`은 Claude Code용 MCP·스킬·훅을 
 
 uv 설치는 [uv 문서](https://docs.astral.sh/uv/getting-started/installation/)를 따릅니다.
 
+켰을 때 Claude가 어떻게 쓰는지는 프로젝트 템플릿에 들어 있습니다. `CLAUDE.md`의 「Code graph tools」 두 줄과 `.claude/rules/code-graph-tools.md`에 따라, gortex가 있으면 코드·문서를 찾고 읽고 고칠 때 gortex를 먼저 쓰고(순서: 범위 → 찾기 → 읽기 → 관계 → 영향 → 고치기 → 확인), 찾지 못하거나 실패할 때만 기본 도구로 돌아가며 그 까닭을 말합니다. graphify는 문서끼리의 연결(결정·요구·근거, 문서 개념과 코드의 대응, 문서끼리 어긋나는 곳)을 물을 때만 씁니다. 템플릿 전에 만든 프로젝트에는 이 두 곳을 복사해 넣습니다.
+
 플러그인 켜기(위 「설치」의 마켓플레이스 등록 뒤):
 
 - Claude 세션 안: `/plugin install gortex@omni-ai-framework` 또는 `/plugin install graphify@omni-ai-framework`, 그다음 `/reload-plugins`
