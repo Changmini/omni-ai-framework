@@ -29,6 +29,13 @@ If this repo already has AGENTS.md, replace this file's body with: @AGENTS.md
 - Run the narrowest relevant tests and the type check after a series of changes.
 - Branch naming: `<convention>`; commit style: `<convention>`.
 
+## Code graph tools
+
+<!-- Delete these two lines if the project never uses gortex or graphify. -->
+
+- **Code navigation and edits**: when the session has the gortex tools, find, read and change code and docs through gortex first. Order, fallback cases and limits: `.claude/rules/code-graph-tools.md` "Code navigation and edits (gortex)". Needs the gortex program on this machine with the repository tracked.
+- **Document knowledge graph**: use graphify only to ask how decisions, requirements and rationale connect across documents, which code a documented concept maps to, and where documents disagree. The table splitting questions between it and gortex: `.claude/rules/code-graph-tools.md` "Document knowledge graph (graphify)".
+
 ## Architecture
 
 - <decisions Claude can't infer from the code, e.g. "all DB access goes through src/db/repo.ts">
