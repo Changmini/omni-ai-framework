@@ -1,6 +1,6 @@
 ---
 name: spec-check
-description: Reviews a finished change against its SPEC through the reviewer agent, which only reads (Read, Grep, Glob), does not know how the change was made, and reports only the gaps. Use after implementation and before accepting a change in this repository, or when the user asks for a review against a SPEC.
+description: Reviews a finished change against its SPEC through the reviewer agent, which only reads (Read, Grep, Glob, and gortex's and graphify's read tools when installed), does not know how the change was made, and reports only the gaps. Use after implementation and before accepting a change in this repository, or when the user asks for a review against a SPEC.
 argument-hint: "[SPEC 경로] [브랜치]"
 ---
 

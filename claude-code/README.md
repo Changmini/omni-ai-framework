@@ -128,7 +128,7 @@ uv 설치는 [uv 문서](https://docs.astral.sh/uv/getting-started/installation/
 | 구성 판단 | `omni-pipeline:router` | (`develop` 의 `setup-guide.md`) | 대화를 모른 채 팀장이 넘긴 요청 정리문·SPEC·기준 커밋과 저장소만 보고, 요청 직후·SPEC 승인 뒤·보고 직전에 정해진 규칙으로 구성을 정함. 읽기만 함 |
 | ② SPEC | (파일) | — | 무엇을 만드는지·지킬 제약·**완료 기준**. 결정이 바뀌면 팀장이 바로 반영. SPEC에 없는 결정은 다른 세션엔 없는 결정. 위치·파일 이름·양식은 프로젝트 규칙(「Agent pipeline」 절의 Specs·Spec template)을 우선하고, 정해진 게 없을 때만 `docs/specs/<이름>.md`를 만듦 |
 | ③ 구현 | `omni-pipeline:implementer` | `build` | 새 컨텍스트에서 SPEC만 읽고 시작. 구현자마다 팀장이 지금 HEAD에서 만든 worktree. 결과는 커밋과 diff |
-| ④ 리뷰어 | `omni-pipeline:reviewer` | `spec-check` | 도구는 Read·Grep·Glob만, 입력은 SPEC과 diff 파일뿐. 구현 추론을 보지 않아 그 논리에 끌려가지 않음 |
+| ④ 리뷰어 | `omni-pipeline:reviewer` | `spec-check` | 도구는 Read·Grep·Glob과, 설치돼 있으면 gortex(바뀐 심볼·영향 범위·쓰는 곳)·graphify(SPEC과 다른 문서의 어긋남)의 읽기 도구만. 입력은 SPEC과 diff 파일뿐. 구현 추론을 보지 않아 그 논리에 끌려가지 않음 |
 | ⑤ 리뷰어 → 팀장 | — | — | 차이만 보고. 팀장이 구현 수정 / SPEC 수정(사용자에게 다시 질문) / 지적 기각을 판단. 길면 파일로 남기고 경로만 넘김 |
 
 - **팀장으로 시작**: 메인 세션 자체를 팀장으로 띄우려면 `claude --agent omni-pipeline:lead`(Claude Code 2.1.331에서 확인). 평소 세션에서는 `/omni-pipeline:develop <요청>` 또는 "개발 파이프라인으로 진행해줘".
