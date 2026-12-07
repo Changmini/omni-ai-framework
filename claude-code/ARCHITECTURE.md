@@ -68,7 +68,7 @@
 
 출처: [Best practices](https://code.claude.com/docs/en/best-practices)
 
-서브에이전트 도구는 "Grant the fewest tools needed" 원칙을 따릅니다: 리뷰어는 Read·Grep·Glob만, 구현자는 파일 편집과 Bash까지입니다.
+서브에이전트 도구는 "Grant the fewest tools needed" 원칙을 따릅니다: 리뷰어는 Read·Grep·Glob과 (설치돼 있을 때) gortex·graphify의 읽기 도구만, 구현자는 파일 편집과 Bash까지입니다. 플러그인 MCP 도구는 `mcp__plugin_<플러그인>_<서버>__<도구>` 이름으로 하나씩 적고(gortex를 `gortex install`로 직접 넣었을 때의 `mcp__gortex__…`도 함께), 쓰기 도구(`edit`·`refactor` 등)는 넣지 않습니다.
 
 ## 6. 설정 계층과 템플릿 설정
 

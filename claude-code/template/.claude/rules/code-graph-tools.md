@@ -19,7 +19,7 @@ Gortex indexes code, and Markdown by heading, into a graph served by a local dae
 - `Read`, `Grep`, `Glob`, `Edit`, `Write` and shell file reads replace a gortex step only when:
   - the file is not in the graph (gortex `search` or `read` returns nothing for it);
   - a gortex call fails, or the repository is still loading after one retry;
-  - the agent has no gortex tools, as with subagents limited to a fixed tool list (omni-pipeline's `implementer`, `reviewer` and `router`).
+  - the agent has no gortex tools, as with subagents limited to a fixed tool list (omni-pipeline's `implementer` and `router`; its `reviewer` has gortex's and graphify's read tools).
 - When falling back, say why in the reply. "Faster" or "simpler" is not a reason.
 - Git, build, test and lint commands stay in the shell.
 - Use the MCP tools, not `gortex call` in the shell.
