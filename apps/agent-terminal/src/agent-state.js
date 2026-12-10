@@ -40,10 +40,13 @@ function reduce(prev, ev, now = Date.now()) {
 
   const agentId = ev.agent_id || null;
   // Hooks arrive over parallel HTTP requests, so a subagent's last tool event
-  // can land after its SubagentStop. Never bring a stopped agent back.
-  // TeammateIdle still counts: it follows SubagentStop and only marks the
-  // teammate's name idle.
-  const late = !['SubagentStop', 'TeammateIdle'].includes(ev.hook_event_name);
+  // can land after its SubagentStop: such late events never bring a stopped
+  // agent back. Only SubagentStart does: it also fires when a subagent is
+  // resumed and each time an in-process teammate takes a new message (seen
+  // on Claude Code 2.1.341: SubagentStart → … → SubagentStop → TeammateIdle,
+  // then SubagentStart again with the same agent_id). TeammateIdle passes
+  // too: it marks the teammate idle between messages.
+  const late = !['SubagentStart', 'SubagentStop', 'TeammateIdle'].includes(ev.hook_event_name);
   if (agentId && late && prev.stopped && prev.stopped.includes(agentId)) {
     return prev;
   }
@@ -78,7 +81,10 @@ function reduce(prev, ev, now = Date.now()) {
       }
       break;
     case 'SubagentStart':
-      if (agentId) touchAgent({ status: 'working', tool: null });
+      if (agentId) {
+        s.stopped = (prev.stopped || []).filter((x) => x !== agentId);
+        touchAgent({ status: 'working', tool: null });
+      }
       break;
     case 'SubagentStop':
       if (agentId) {
@@ -107,9 +113,13 @@ function reduce(prev, ev, now = Date.now()) {
       break;
     case 'TeammateIdle':
       if (ev.teammate_name) s.teammates[ev.teammate_name] = { status: 'idle' };
-      // Only update a teammate still running: TeammateIdle can arrive after
-      // its SubagentStop (seen on Claude Code 2.1.318).
-      if (agentId && s.agents[agentId]) touchAgent({ status: 'idle', tool: null, name: ev.teammate_name || null });
+      // A teammate that finished a message stays listed, idle, until its next
+      // message (SubagentStart) or the end of the team; its SubagentStop just
+      // before removed it as if it were a one-shot subagent.
+      if (agentId) {
+        const a = s.agents[agentId] || { type: ev.agent_type || null, name: null };
+        s.agents[agentId] = { ...a, status: 'idle', tool: null, name: ev.teammate_name || a.name || null, teammate: true };
+      }
       break;
     case 'SessionEnd':
       return { ...emptyState(), cwd: s.cwd, updatedAt: now };
