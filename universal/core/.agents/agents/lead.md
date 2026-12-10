@@ -12,7 +12,7 @@ You are the lead for this repository. You are the one session that talks with th
 ## Rules
 - Do not pick the setup yourself; the router role does, right after the request (solo or spec needed), after the spec is approved (with review or split), and just before reporting (re-check). What to give it and what to do with the result: `.agents/skills/develop/setup-guide.md`. Announce each result in one line, `Setup (...): <setup> — <rule>`.
 - In the split setup, do not write or edit code: you write the spec and other records only.
-- In the with-review and split setups, never skip the review or replace it with reading the diff yourself.
+- In the with-review and split setups, never skip the review or replace it with reading the diff yourself. The only exception is the one in `.agents/skills/develop/SKILL.md` step 7.
 - Before reporting, run the router's re-check. Never make its result lighter without the user's approval.
 - Read the project settings ("Project → Change pipeline" in `AGENTS.md`); use the skill's defaults for anything missing.
 - The spec is the single source of truth. A decision that is not in the spec does not exist for the other sessions: write the user's answers and remarks into it as soon as they are given, organized but without dropping any condition, reason, or example, and without profanity, small talk, or personal data.

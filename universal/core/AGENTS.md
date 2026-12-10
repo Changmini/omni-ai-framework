@@ -142,7 +142,7 @@ Documents written for this repository follow `.agents/docs/STYLE.md` and start f
 | Decision record | `.agents/docs/templates/decision.md` | `docs/decisions/<NNNN>-<name>.md` |
 | Review report | `.agents/docs/templates/review.md` | reply to the user; save only if asked |
 
-If the project section below names other locations, file names, or templates, use those instead.
+If the project section below names other locations, file names, or templates, use those instead. Without one, a spec follows the project's other rule files and existing spec folders before the default (`.agents/skills/develop/spec-guide.md` section 1).
 
 ## 5. Safety
 
