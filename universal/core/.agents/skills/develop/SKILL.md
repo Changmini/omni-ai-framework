@@ -153,7 +153,7 @@ Run the project's tests and checks with `.agents/skills/test/SKILL.md` and keep 
 
 With review and split: follow `.agents/skills/spec-check/SKILL.md`.
 
-- Give: the spec path, the change as a diff file (with review: since the starting commit, uncommitted changes included; split: the implementer's branch), and the scope "only gaps that affect correctness" plus the project's "extra review focus".
+- Give: the spec path, the change as a diff file (made as in spec-check step 1 — with review: since the starting commit, uncommitted changes and new files included; split: the implementer's branch), and the scope "only gaps that affect correctness" plus the project's "extra review focus".
 - Do not give: explanations from you or the implementer. The reviewer is useful because it has not seen how the change was made.
 - Do not skip it or replace it with reading the diff yourself. Only if the user checks every step of a with-review change themselves may a single review pass at the end replace the reviewer role.
 

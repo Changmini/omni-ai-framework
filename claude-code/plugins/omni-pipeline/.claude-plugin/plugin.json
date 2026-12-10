@@ -1,7 +1,7 @@
 {
   "name": "omni-pipeline",
   "displayName": "Omni Pipeline",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "A lead → SPEC → implementer → reviewer pipeline: lead, router, implementer and reviewer agents; the router picks the setup; skills develop, build, spec-check",
   "author": {
     "name": "changmini"

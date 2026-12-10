@@ -9,7 +9,9 @@ A reviewer who did not see how the change was made is not pulled along by its re
 
 1. Collect the inputs:
    - the spec path; if there is none, write the requirements you were given into a short file and say the review is against that
-   - the change as a file: the diff of the implementer's branch against its base (for example `git diff <base>...<branch>`), saved outside the repository
+   - the change as a file, saved outside the repository:
+     - split (the implementer's branch): `git diff <base>...<branch>`
+     - with review (uncommitted work included): `git add -N . && git diff <starting commit>`; `add -N` only marks new files so the diff includes them, without staging their content
    - optionally a scope limit, for example "skip style; report anything that affects correctness"
 2. Run the `reviewer` role from `AGENTS.md` with these inputs.
    - **If you can start a sub-agent:** give it `.agents/agents/reviewer.md` as instructions and only the inputs above, with read and search access only. Do not pass the conversation or the implementer's report.
