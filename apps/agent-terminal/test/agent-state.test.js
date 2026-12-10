@@ -74,15 +74,45 @@ test('teammates seen in hooks merge with the team config by name (real 2.1.318 i
   assert.deepStrictEqual([v.agents['alpha@session-2dec611b'].status, v.agents['alpha@session-2dec611b'].tool], ['working', 'SendMessage']);
 });
 
-test('TeammateIdle after SubagentStop does not bring the teammate back', () => {
+test('a teammate stays listed, idle, between messages', () => {
   const s = run(
     { hook_event_name: 'SubagentStart', agent_id: 'abeta-1', agent_type: 'beta' },
     { hook_event_name: 'SubagentStop', agent_id: 'abeta-1', agent_type: 'beta' },
-    { hook_event_name: 'TeammateIdle', agent_id: 'abeta-1', teammate_name: 'beta' },
+    { hook_event_name: 'TeammateIdle', agent_id: 'abeta-1', agent_type: 'beta', teammate_name: 'beta', team_name: 'session-0000' },
   );
-  assert.deepStrictEqual(s.agents, {});
-  assert.strictEqual(withTeam(s, null).agents, s.agents);
-  assert.deepStrictEqual(s.teammates, { beta: { status: 'idle' } }, 'name still marked idle');
+  assert.deepStrictEqual(s.agents['abeta-1'], { type: 'beta', name: 'beta', status: 'idle', tool: null, teammate: true });
+  assert.deepStrictEqual(s.teammates, { beta: { status: 'idle' } });
+  const late = reduce(s, { hook_event_name: 'PostToolUse', agent_id: 'abeta-1', tool_name: 'Read' });
+  assert.strictEqual(late, s, 'late tool events still ignored');
+});
+
+// Order captured from Claude Code 2.1.341 with two in-process teammates;
+// ids replaced. Each message a teammate handles opens with SubagentStart
+// (same agent_id) and closes with SubagentStop then TeammateIdle.
+test('a teammate taking a second message shows as working again', () => {
+  let s = run(
+    { hook_event_name: 'UserPromptSubmit' },
+    { hook_event_name: 'SubagentStart', agent_id: 'aalpha-1', agent_type: 'alpha' },
+    { hook_event_name: 'SubagentStart', agent_id: 'abeta-1', agent_type: 'beta' },
+    { hook_event_name: 'Stop', background_tasks: [{ type: 'teammate', status: 'running' }, { type: 'teammate', status: 'running' }] },
+    { hook_event_name: 'SubagentStop', agent_id: 'aalpha-1', agent_type: 'alpha' },
+    { hook_event_name: 'TeammateIdle', agent_id: 'aalpha-1', agent_type: 'alpha', teammate_name: 'alpha', team_name: 'session-0000' },
+    { hook_event_name: 'SubagentStop', agent_id: 'abeta-1', agent_type: 'beta' },
+    { hook_event_name: 'TeammateIdle', agent_id: 'abeta-1', agent_type: 'beta', teammate_name: 'beta', team_name: 'session-0000' },
+    { hook_event_name: 'SubagentStop', agent_id: 'internal-1' },
+  );
+  assert.deepStrictEqual(Object.keys(s.agents).sort(), ['aalpha-1', 'abeta-1']);
+  s = reduce(s, { hook_event_name: 'UserPromptSubmit' });
+  s = reduce(s, { hook_event_name: 'SubagentStart', agent_id: 'aalpha-1', agent_type: 'alpha' });
+  assert.strictEqual(s.agents['aalpha-1'].status, 'working');
+  s = reduce(s, { hook_event_name: 'PreToolUse', agent_id: 'aalpha-1', tool_name: 'Read' });
+  assert.strictEqual(s.agents['aalpha-1'].tool, 'Read', 'tool events count again');
+  assert.strictEqual(s.agents['abeta-1'].status, 'idle');
+  s = reduce(s, { hook_event_name: 'SubagentStop', agent_id: 'aalpha-1', agent_type: 'alpha' });
+  s = reduce(s, { hook_event_name: 'TeammateIdle', agent_id: 'aalpha-1', agent_type: 'alpha', teammate_name: 'alpha', team_name: 'session-0000' });
+  assert.strictEqual(s.agents['aalpha-1'].status, 'idle');
+  s = reduce(s, { hook_event_name: 'Stop', background_tasks: [] });
+  assert.deepStrictEqual(s.agents, {}, 'team gone: list cleared');
 });
 
 test('late events from a stopped subagent do not bring it back', () => {
