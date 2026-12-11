@@ -3377,33 +3377,81 @@ function diffStat(lines) {
 
 // ---------- file tabs ----------
 // Above the terminal: a fixed 터미널 tab, then one tab per file opened from
-// the panels, per terminal. Opening a file already in a tab goes to that tab;
-// beyond FILE_TABS_MAX the tab seen longest ago closes. Esc goes back to the
-// terminal and keeps the tabs. The bar shows only while files are open.
-const FILE_TABS_MAX = 10;
+// the panels, per terminal. Opening a file already in a tab goes to that tab.
+// File tabs are all one width: a long name ends in "…" and shows whole after
+// a second's hover. When they overflow, < > at the end of the bar page
+// through them. Esc goes back to the terminal and keeps the tabs. The bar
+// shows only while files are open.
+const TAB_TIP_MS = 1000;
 const fileTabsEl = $('#file-tabs');
-const fileTabs = new Map(); // terminal id -> { tabs: [{ key, label, spec, view, seen }], current: key | null }
+const fileTabs = new Map(); // terminal id -> { tabs: [{ key, label, spec, view }], current: key | null }
 const tabsOf = (id) => fileTabs.get(id) || { tabs: [], current: null };
 const tabIcon = (p) => (/\.svg$/i.test(p) ? '◇' : /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i.test(p) ? '▦' : '≡');
 
+const tabStrip = h('div', 'file-tabs-scroll');
+const tabPrev = h('button', 'file-tabs-page', '<');
+const tabNext = h('button', 'file-tabs-page', '>');
+tabPrev.type = tabNext.type = 'button';
+tabPrev.title = '앞 탭 보기';
+tabNext.title = '뒤 탭 보기';
+tabPrev.setAttribute('aria-label', '앞 탭 보기');
+tabNext.setAttribute('aria-label', '뒤 탭 보기');
+const tabPager = h('div', 'file-tabs-pager');
+tabPager.append(tabPrev, tabNext);
+const pageTabs = (dir) => tabStrip.scrollBy({ left: dir * Math.max(1, tabStrip.clientWidth - 40), behavior: 'smooth' });
+tabPrev.addEventListener('click', () => pageTabs(-1));
+tabNext.addEventListener('click', () => pageTabs(1));
+function syncTabPager() {
+  const over = tabStrip.scrollWidth > tabStrip.clientWidth + 1;
+  tabPager.hidden = !over;
+  tabPrev.disabled = tabStrip.scrollLeft <= 0;
+  tabNext.disabled = tabStrip.scrollLeft + tabStrip.clientWidth >= tabStrip.scrollWidth - 1;
+}
+tabStrip.addEventListener('scroll', syncTabPager, { passive: true });
+new ResizeObserver(syncTabPager).observe(tabStrip);
+
+// The whole name of a tab, after TAB_TIP_MS on it.
+const tabTip = h('div', 'file-tab-tip');
+tabTip.hidden = true;
+tabTip.setAttribute('role', 'tooltip');
+document.body.append(tabTip);
+let tabTipTimer = null;
+function hideTabTip() { clearTimeout(tabTipTimer); tabTip.hidden = true; }
+function tipOnHover(el, name, path) {
+  el.addEventListener('mouseenter', () => {
+    clearTimeout(tabTipTimer);
+    tabTipTimer = setTimeout(() => {
+      tabTip.replaceChildren(h('div', 'file-tab-tip-name', name));
+      if (path && path !== name) tabTip.append(h('div', 'file-tab-tip-path', path));
+      const r = el.getBoundingClientRect();
+      tabTip.hidden = false;
+      tabTip.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - tabTip.offsetWidth - 4))}px`;
+      tabTip.style.top = `${r.bottom + 4}px`;
+    }, TAB_TIP_MS);
+  });
+  el.addEventListener('mouseleave', hideTabTip);
+}
+
 function renderFileTabs() {
+  hideTabTip();
   const ft = tabsOf(activeId);
   const show = ft.tabs.length > 0 && pipe.view !== 'pipeline';
   if (fileTabsEl.hidden === show) requestAnimationFrame(fitActive); // the terminal's height changes
   fileTabsEl.hidden = !show;
-  if (!show) { fileTabsEl.replaceChildren(); return; }
-  const tab = (label, on, title, icon) => {
+  if (!show) { tabStrip.replaceChildren(); return; }
+  const tab = (label, on, icon) => {
     const b = h('div', `file-tab${on ? ' on' : ''}`);
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', String(on));
-    b.title = title;
     b.append(h('span', 'file-tab-icon', icon), h('span', 'file-tab-name', label));
     return b;
   };
-  const term = tab('터미널', ft.current === null, '터미널로 (Esc)', '›_');
+  const term = tab('터미널', ft.current === null, '›_');
+  term.classList.add('file-tab-term');
+  term.title = '터미널로 (Esc)';
   term.addEventListener('click', () => showTerminalTab());
   const items = ft.tabs.map((t) => {
-    const b = tab(t.label, ft.current === t.key, t.key, tabIcon(t.key));
+    const b = tab(t.label, ft.current === t.key, tabIcon(t.key));
     const x = h('button', 'file-tab-close', '✕');
     x.type = 'button';
     x.title = '탭 닫기';
@@ -3412,10 +3460,15 @@ function renderFileTabs() {
     b.append(x);
     b.addEventListener('click', () => showFileTab(t.key));
     b.addEventListener('auxclick', (e) => { if (e.button === 1) closeFileTab(t.key); }); // middle click, like a browser
+    tipOnHover(b, t.label, t.key);
     return b;
   });
-  fileTabsEl.replaceChildren(term, ...items);
-  fileTabsEl.querySelector('.file-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  tabStrip.replaceChildren(...items);
+  // The strip stays in place (keeps its scroll); only the 터미널 tab is new.
+  if (tabStrip.parentNode === fileTabsEl) fileTabsEl.replaceChild(term, fileTabsEl.firstChild);
+  else fileTabsEl.replaceChildren(term, tabStrip, tabPager);
+  tabStrip.querySelector('.file-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  syncTabPager();
 }
 
 // `spec`: what openViewer takes; `label`: the tab's name (default: the
@@ -3425,7 +3478,7 @@ function openViewer(spec) {
   const ft = tabsOf(id);
   const key = spec.path;
   const label = spec.label || String(spec.path).split(/[\\/]/).pop() || String(spec.path);
-  ft.tabs = ViewLogic.openTab(ft.tabs, { key, label, spec, view: spec.key || null }, Date.now(), FILE_TABS_MAX);
+  ft.tabs = ViewLogic.openTab(ft.tabs, { key, label, spec, view: spec.key || null });
   ft.current = key;
   fileTabs.set(id, ft);
   renderFileTabs();
@@ -3436,7 +3489,6 @@ function showFileTab(key) {
   const ft = tabsOf(activeId);
   const t = ft.tabs.find((x) => x.key === key);
   if (!t) return;
-  t.seen = Date.now();
   ft.current = key;
   renderFileTabs();
   // Back to the view it showed (a search hit's line only the first time).
