@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { readTextFile, VIEW_MAX } = require('../src/files');
+const { readTextFile, VIEW_MAX, IMAGE_MAX } = require('../src/files');
 const { SessionManager } = require('../src/sessions');
 
 test('readTextFile: text, BOM, large, binary, missing', async () => {
@@ -17,9 +17,24 @@ test('readTextFile: text, BOM, large, binary, missing', async () => {
   const big = await readTextFile(w('big.txt', `${'a'.repeat(VIEW_MAX - 1)}가나다`));
   assert.strictEqual(big.truncated, true);
   assert.strictEqual(big.text, 'a'.repeat(VIEW_MAX - 1));
-  assert.deepStrictEqual(await readTextFile(w('img.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]))), { size: 7, binary: true });
+  assert.deepStrictEqual(await readTextFile(w('data.bin', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]))), { size: 7, binary: true });
   assert.match((await readTextFile(path.join(d, 'nope.txt'))).error, /파일이 없습니다/);
   assert.match((await readTextFile(d)).error, /파일이 아닙니다/);
+});
+
+test('readTextFile: images come whole as data: URLs, by extension', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-files-'));
+  const w = (name, data) => { fs.writeFileSync(path.join(d, name), data); return path.join(d, name); };
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]);
+  assert.deepStrictEqual(await readTextFile(w('shot.png', png)), { size: 7, image: `data:image/png;base64,${png.toString('base64')}` });
+  assert.match((await readTextFile(w('Photo.JPG', png))).image, /^data:image\/jpeg;base64,/);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
+  assert.strictEqual((await readTextFile(w('icon.svg', svg))).image, `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`);
+  // Larger than IMAGE_MAX: size only, nothing read into memory.
+  const huge = path.join(d, 'huge.png');
+  fs.writeFileSync(huge, '');
+  fs.truncateSync(huge, IMAGE_MAX + 1);
+  assert.deepStrictEqual(await readTextFile(huge), { size: IMAGE_MAX + 1, tooLarge: true, limit: IMAGE_MAX });
 });
 
 function setup(platform) {

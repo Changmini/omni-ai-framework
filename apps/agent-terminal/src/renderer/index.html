@@ -81,6 +81,17 @@
           <input type="range" id="font-size" class="font-range" min="10" max="22" value="14" aria-label="글자 크기">
         </div>
       </section>
+      <div class="dock-resizer" data-dock="notify" role="separator" aria-orientation="horizontal"></div>
+      <section class="dock" id="dock-notify" data-dock="notify" aria-label="알림">
+        <button class="dock-head" type="button">
+          <span class="dock-chev" aria-hidden="true">▾</span>
+          <span class="dock-title">알림</span>
+          <span class="dock-summary" id="notify-summary">켬</span>
+        </button>
+        <div class="dock-body">
+          <label class="notify-row" title="보고 있지 않은 터미널이 끝나거나, 승인을 기다리거나, 오류가 나면 시스템 알림을 띄웁니다. 앱 창이 뒤에 있으면 작업 표시줄 단추도 깜빡입니다."><input type="checkbox" id="notify-on" checked> 보지 않는 터미널이 끝나면 알림</label>
+        </div>
+      </section>
     </aside>
     <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical"
          title="끌어서 사이드바 너비 조절 · 더블클릭: 기본 너비"></div>

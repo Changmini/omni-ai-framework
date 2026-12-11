@@ -1586,6 +1586,7 @@ els.banner.addEventListener('click', () => {
 function update(id, patch) {
   const a = agents.get(id);
   if (!a) return;
+  if ('claude' in patch) notifyClaude(id, a, patch.claude);
   if (id === activeId && 'cwd' in patch && patch.cwd !== a.info.cwd) { loadConfig(); loadGit(); loadTree(); setTimeout(syncPreview, 0); } // new project
   Object.assign(a.info, patch);
   renderItem(id);
@@ -3537,6 +3538,17 @@ async function showView(key) {
     setViewerPath(r.path);
   }
   if (r.error) viewer.body.replaceChildren(h('div', 'viewer-msg', r.error));
+  else if (typeof r.image === 'string') {
+    const img = h('img', 'viewer-image');
+    img.src = r.image;
+    img.alt = '';
+    img.addEventListener('load', () => { viewer.info.textContent = `${img.naturalWidth}×${img.naturalHeight} · ${sizeText(r.size || 0)}`; }, { once: true });
+    img.addEventListener('error', () => viewer.body.replaceChildren(h('div', 'viewer-msg', '이미지를 표시할 수 없습니다')), { once: true });
+    const box = h('div', 'viewer-image-box');
+    box.append(img);
+    viewer.body.replaceChildren(box);
+    viewer.info.textContent = sizeText(r.size || 0);
+  } else if (r.tooLarge) viewer.body.replaceChildren(h('div', 'viewer-msg', `이미지가 커서 표시하지 않습니다 (${sizeText(r.size || 0)}, ${sizeText(r.limit || 0)}까지)`));
   else if (r.binary) viewer.body.replaceChildren(h('div', 'viewer-msg', `바이너리 파일이라 표시하지 않습니다 (${sizeText(r.size || 0)})`));
   else if (typeof r.markdown === 'string') {
     viewer.body.replaceChildren(markdownView(r.markdown, r.link || null));
@@ -4895,13 +4907,13 @@ splitResizer.addEventListener('dblclick', () => { applySplit(null); saveSplit(nu
   else if (Number(saved) > 0) applySplit(Number(saved));
 }
 
-// ---------- bottom docks: plan usage, font size ----------
+// ---------- bottom docks: plan usage, font size, notifications ----------
 // Each dock has a title row and a body. Drag the border above a dock for its
 // height (dragging it down to the title closes it); click the title to close
 // it or to open it again at its last height; double-click the border for the
 // default height. Open state and height are remembered per dock.
-const DOCK_DEFAULT_H = { plan: 74, font: 66 };
-const DOCK_DEFAULT_OPEN = { plan: false, font: false }; // both start closed; the title row shows the value
+const DOCK_DEFAULT_H = { plan: 74, font: 66, notify: 66 };
+const DOCK_DEFAULT_OPEN = { plan: false, font: false, notify: false }; // all start closed; the title row shows the value
 const DOCK_SNAP = 14; // body px below which a drag closes the dock
 const SPLIT_MIN_H = 140; // terminal list + shortcuts keep at least this
 
@@ -4956,6 +4968,32 @@ for (const handle of document.querySelectorAll('.dock-resizer')) {
 for (const name of Object.keys(DOCK_DEFAULT_H)) {
   setDock(name, readPref(`dock.${name}.open`, String(DOCK_DEFAULT_OPEN[name])) === 'true', savedDockH(name), false);
 }
+
+// ---------- notifications ----------
+// A terminal the user is not looking at finished, waits for approval or hit
+// an error: the main process shows a system notification (click: back to
+// that terminal) and flashes the taskbar button while the window is behind.
+const notifyEls = { toggle: $('#notify-on'), summary: $('#notify-summary') };
+let notifyOn = readPref('notify.on', 'true') === 'true';
+function renderNotify() {
+  notifyEls.toggle.checked = notifyOn;
+  notifyEls.summary.textContent = notifyOn ? '켬' : '끔';
+}
+notifyEls.toggle.addEventListener('change', () => {
+  notifyOn = notifyEls.toggle.checked;
+  writePref('notify.on', notifyOn);
+  renderNotify();
+});
+renderNotify();
+
+function notifyClaude(id, a, next) {
+  const n = ViewLogic.claudeNotice(a.info.claude, next);
+  if (!n) return;
+  const shown = id === activeId && pipe.view !== 'pipeline';
+  if (!ViewLogic.noticeWanted({ on: notifyOn, focused: document.hasFocus(), shown })) return;
+  api.notify?.({ id, title: displayName(a.info).slice(0, 100), body: n.text.slice(0, 200) });
+}
+api.onNotifyClick?.((id) => { if (agents.has(id)) select(id); });
 
 // ---------- plan usage ----------
 // The claude.ai "current session" limit (5-hour window), reported through the
