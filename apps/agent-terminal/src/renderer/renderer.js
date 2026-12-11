@@ -245,6 +245,7 @@ function removeAgent(id) {
   // Another terminal of the same group is shown next, if there is one.
   const sameGroup = ViewLogic.groupNav([...agents.keys()], groupOf, id).filter((x) => x !== id);
   agents.delete(id);
+  fileTabs.delete(id);
   delete groupOf[id];
   saveGroupOf();
   for (const [node, tid] of Object.entries(pipeBind)) if (tid === id) delete pipeBind[node];
@@ -272,7 +273,7 @@ function select(id) {
   pipeRefresh();
   loadConfig();
   if (switching) { clearGit(); clearTree(); } // not the previous terminal's project meanwhile
-  if (switching) { api.previewSetActive?.(id); syncPreview(); }
+  if (switching) { api.previewSetActive?.(id); syncPreview(); restoreFileTabs(); }
   loadGit();
   loadTree();
   renderInspector();
@@ -838,6 +839,7 @@ function setView(view) {
   for (const b of pipe.els.switchBtns) b.setAttribute('aria-selected', String(b.dataset.view === view));
   if (view === 'pipeline') { renderPipeline(); pipe.els.root.focus(); } else { setPipeEditing(false); requestAnimationFrame(() => { fitActive(); agents.get(activeId)?.term.focus(); }); }
   renderStrip();
+  renderFileTabs();
 }
 
 function setPipeEditing(on) {
@@ -2218,7 +2220,7 @@ function openSkillFiles(files, title) {
     label: rel.split('/').pop(),
     load: async () => { const r = await api.appSkillFile(rel); return typeof r.text === 'string' ? { ...r, markdown: r.text } : r; },
   }));
-  openViewer({ path: `${skillsData.plugin}/${title}`, views, actions: { copy: { label: '경로 복사', text: `${skillsData.plugin}/${files[0]}` } } });
+  openViewer({ path: `${skillsData.plugin}/${title}`, label: title, views, actions: { copy: { label: '경로 복사', text: `${skillsData.plugin}/${files[0]}` } } });
 }
 
 function renderSkills() {
@@ -3347,7 +3349,7 @@ document.addEventListener('keydown', (e) => {
   });
   if (act.hideCard) hideCard();
   if (act.closeFind) closeViewerFind();
-  if (act.closeViewer) closeViewer();
+  if (act.closeViewer) showTerminalTab(); // the file tabs stay
   if (!act.consume) return;
   e.preventDefault();
   e.stopPropagation();
@@ -3360,9 +3362,9 @@ document.addEventListener('keydown', (e) => {
 // in VS Code when that is installed.
 const viewer = {
   el: $('#viewer'), path: $('#viewer-path'), tabs: $('#viewer-tabs'), info: $('#viewer-info'), body: $('#viewer-body'),
-  copy: $('#viewer-copy'), reveal: $('#viewer-reveal'), editor: $('#viewer-editor'), close: $('#viewer-close'),
+  copy: $('#viewer-copy'), reveal: $('#viewer-reveal'), editor: $('#viewer-editor'),
 };
-let viewing = null; // { path, views, actions, token }
+let viewing = null; // { path, views, actions, token, tab }
 let editorOk = false;
 if (api.editorAvailable) api.editorAvailable().then((v) => { editorOk = Boolean(v); }).catch(() => {});
 
@@ -3373,16 +3375,108 @@ function diffStat(lines) {
   return `+${add} −${del}`;
 }
 
+// ---------- file tabs ----------
+// Above the terminal: a fixed 터미널 tab, then one tab per file opened from
+// the panels, per terminal. Opening a file already in a tab goes to that tab;
+// beyond FILE_TABS_MAX the tab seen longest ago closes. Esc goes back to the
+// terminal and keeps the tabs. The bar shows only while files are open.
+const FILE_TABS_MAX = 10;
+const fileTabsEl = $('#file-tabs');
+const fileTabs = new Map(); // terminal id -> { tabs: [{ key, label, spec, view, seen }], current: key | null }
+const tabsOf = (id) => fileTabs.get(id) || { tabs: [], current: null };
+const tabIcon = (p) => (/\.svg$/i.test(p) ? '◇' : /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i.test(p) ? '▦' : '≡');
+
+function renderFileTabs() {
+  const ft = tabsOf(activeId);
+  const show = ft.tabs.length > 0 && pipe.view !== 'pipeline';
+  if (fileTabsEl.hidden === show) requestAnimationFrame(fitActive); // the terminal's height changes
+  fileTabsEl.hidden = !show;
+  if (!show) { fileTabsEl.replaceChildren(); return; }
+  const tab = (label, on, title, icon) => {
+    const b = h('div', `file-tab${on ? ' on' : ''}`);
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(on));
+    b.title = title;
+    b.append(h('span', 'file-tab-icon', icon), h('span', 'file-tab-name', label));
+    return b;
+  };
+  const term = tab('터미널', ft.current === null, '터미널로 (Esc)', '›_');
+  term.addEventListener('click', () => showTerminalTab());
+  const items = ft.tabs.map((t) => {
+    const b = tab(t.label, ft.current === t.key, t.key, tabIcon(t.key));
+    const x = h('button', 'file-tab-close', '✕');
+    x.type = 'button';
+    x.title = '탭 닫기';
+    x.setAttribute('aria-label', `${t.label} 탭 닫기`);
+    x.addEventListener('click', (e) => { e.stopPropagation(); closeFileTab(t.key); });
+    b.append(x);
+    b.addEventListener('click', () => showFileTab(t.key));
+    b.addEventListener('auxclick', (e) => { if (e.button === 1) closeFileTab(t.key); }); // middle click, like a browser
+    return b;
+  });
+  fileTabsEl.replaceChildren(term, ...items);
+  fileTabsEl.querySelector('.file-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// `spec`: what openViewer takes; `label`: the tab's name (default: the
+// path's last part).
+function openViewer(spec) {
+  const id = activeId || '';
+  const ft = tabsOf(id);
+  const key = spec.path;
+  const label = spec.label || String(spec.path).split(/[\\/]/).pop() || String(spec.path);
+  ft.tabs = ViewLogic.openTab(ft.tabs, { key, label, spec, view: spec.key || null }, Date.now(), FILE_TABS_MAX);
+  ft.current = key;
+  fileTabs.set(id, ft);
+  renderFileTabs();
+  showViewer(spec, ft.tabs.find((t) => t.key === key));
+}
+
+function showFileTab(key) {
+  const ft = tabsOf(activeId);
+  const t = ft.tabs.find((x) => x.key === key);
+  if (!t) return;
+  t.seen = Date.now();
+  ft.current = key;
+  renderFileTabs();
+  // Back to the view it showed (a search hit's line only the first time).
+  showViewer({ ...t.spec, key: t.view || t.spec.key, line: null, find: null }, t);
+}
+
+function showTerminalTab(focusTerminal = true) {
+  const ft = fileTabs.get(activeId);
+  if (ft) ft.current = null;
+  renderFileTabs();
+  closeViewer(focusTerminal);
+}
+
+function closeFileTab(key) {
+  const ft = tabsOf(activeId);
+  const next = ViewLogic.tabAfterClose(ft.tabs.map((t) => t.key), key, ft.current);
+  ft.tabs = ft.tabs.filter((t) => t.key !== key);
+  if (next === null) showTerminalTab();
+  else if (next !== ft.current) showFileTab(next);
+  else renderFileTabs();
+}
+
+// The shown terminal's tabs, after switching terminals.
+function restoreFileTabs() {
+  const ft = tabsOf(activeId);
+  if (ft.current === null) { renderFileTabs(); return; }
+  showFileTab(ft.current);
+}
+
 // `views`: [{ key, label, lines }] (a diff) or [{ key, label, load }] (async,
 // resolves to { text } | { lines } | { binary, size } | { error }).
-function openViewer({ path, views, key, line = null, find = null, actions = {} }) {
+// `tab`: the file tab it shows, which remembers the view chosen.
+function showViewer({ path, views, key, line = null, find = null, actions = {} }, tab = null) {
   hideCard();
   // An open find bar stays, with its word: found again in this file.
   clearTimeout(vfind.timer);
   clearFindMarks();
   vfind.ranges = [];
   if (!vfind.bar.hidden) vfind.count.textContent = '…'; // not the previous file's count while this one loads
-  viewing = { path, views, actions, line, find, token: null };
+  viewing = { path, views, actions, line, find, token: null, tab };
   setViewerPath(path);
   viewer.tabs.replaceChildren(...views.map((v) => {
     const b = h('button', 'tab', v.label);
@@ -3531,6 +3625,7 @@ function codeView(text) {
 async function showView(key) {
   if (!viewing) return;
   const v = viewing.views.find((x) => x.key === key) || viewing.views[0];
+  if (viewing.tab) viewing.tab.view = v.key;
   for (const b of viewer.tabs.children) b.setAttribute('aria-selected', String(b.dataset.key === v.key));
   viewer.info.textContent = '';
   viewer.body.scrollTop = 0;
@@ -3596,7 +3691,6 @@ function flashButton(btn, ok) {
   setTimeout(() => btn.classList.remove('done', 'failed'), 900);
 }
 
-viewer.close.addEventListener('click', () => closeViewer());
 
 // ---------- find in the file viewer ----------
 // Ctrl+Shift+F (or Ctrl+F in the viewer) while a file is shown: like the
@@ -4055,6 +4149,7 @@ function renderGit(id, r, fresh = true) {
       li.title = `${c.subject}${c.time ? `\n${new Date(c.time).toLocaleString()}` : ''}`;
       li.addEventListener('click', () => openViewer({
         path: `${c.short} ${c.subject}`,
+        label: `커밋 ${c.short}`,
         views: [{ key: 'show', label: '커밋', load: () => api.gitShow(id, c.hash) }],
         actions: { copy: { label: '해시 복사', text: c.hash } },
       }));
@@ -4846,6 +4941,7 @@ function resultItem(x) {
       more.type = 'button';
       more.addEventListener('click', () => openViewer({
         path: `${x.ruleName || '결과'} · ${dayClock(x.at)}`,
+        label: x.ruleName || '결과',
         views: [{ key: 'read', label: '읽기', load: async () => ({ text: x.text, markdown: x.text, size: x.text.length }) }],
         actions: { copy: { label: '복사', text: x.text } },
       }));

@@ -415,3 +415,24 @@ test('noticeWanted: only when on and the terminal is out of sight', () => {
   assert.strictEqual(noticeWanted({ on: true, focused: false, shown: true }), true, 'window behind others');
   assert.strictEqual(noticeWanted({ on: false, focused: false, shown: false }), false, 'turned off');
 });
+
+test('openTab: reuse an open tab in place, add new ones last, drop the least recently seen', () => {
+  const { openTab } = require('../src/renderer/view-logic');
+  let tabs = [];
+  tabs = openTab(tabs, { key: 'a', label: 'a' }, 1, 3);
+  tabs = openTab(tabs, { key: 'b', label: 'b' }, 2, 3);
+  tabs = openTab(tabs, { key: 'a', label: 'a2' }, 3, 3);
+  assert.deepStrictEqual(tabs.map((t) => [t.key, t.label, t.seen]), [['a', 'a2', 3], ['b', 'b', 2]], 'a reused in place');
+  tabs = openTab(tabs, { key: 'c', label: 'c' }, 4, 3);
+  tabs = openTab(tabs, { key: 'd', label: 'd' }, 5, 3);
+  assert.deepStrictEqual(tabs.map((t) => t.key), ['a', 'c', 'd'], 'b, seen longest ago, closed');
+});
+
+test('tabAfterClose: the right neighbour, else the left, else the terminal', () => {
+  const { tabAfterClose } = require('../src/renderer/view-logic');
+  assert.strictEqual(tabAfterClose(['a', 'b', 'c'], 'b', 'b'), 'c');
+  assert.strictEqual(tabAfterClose(['a', 'b', 'c'], 'c', 'c'), 'b');
+  assert.strictEqual(tabAfterClose(['a'], 'a', 'a'), null);
+  assert.strictEqual(tabAfterClose(['a', 'b'], 'a', 'b'), 'b', 'another tab closed: stay');
+  assert.strictEqual(tabAfterClose(['a', 'b'], 'a', null), null, 'on the terminal: stay');
+});

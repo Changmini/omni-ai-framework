@@ -120,6 +120,7 @@
       </div>
       <div id="error-banner" class="error-banner" hidden></div>
       <div id="pipe-strip" class="pipe-strip" hidden></div>
+      <div id="file-tabs" class="file-tabs" role="tablist" aria-label="터미널과 연 파일" hidden></div>
       <div id="center" class="center">
       <!-- Pipeline graph over the terminals and the preview (Ctrl+Shift+G). -->
       <section id="pipeline" class="pipeline" hidden tabindex="-1" aria-label="보드">
@@ -166,7 +167,6 @@
             <button id="viewer-copy" class="vbtn" type="button">경로 복사</button>
             <button id="viewer-reveal" class="vbtn" type="button">폴더에서 보기</button>
             <button id="viewer-editor" class="vbtn" type="button" hidden>VS Code</button>
-            <button id="viewer-close" class="icon-btn" type="button" title="닫기 (Esc)" aria-label="닫기">✕</button>
           </div>
           <div id="viewer-find" class="search-bar viewer-find" hidden role="search">
             <input id="viewer-find-input" placeholder="파일에서 찾기" spellcheck="false" aria-label="파일에서 찾기">

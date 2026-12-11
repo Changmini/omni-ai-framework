@@ -684,9 +684,31 @@
   // shown, the graph view covers it, or the app window is not in front.
   const noticeWanted = ({ on, focused, shown }) => Boolean(on && (!focused || !shown));
 
+  // A terminal's file tabs ([{ key, seen, ... }]) after opening `entry`: a
+  // tab already open for its key is updated in place, a new one goes last.
+  // Beyond `max` tabs, the one seen longest ago (never `entry`) closes.
+  function openTab(tabs, entry, now, max = 10) {
+    let next = tabs.some((t) => t.key === entry.key)
+      ? tabs.map((t) => (t.key === entry.key ? { ...t, ...entry, seen: now } : t))
+      : [...tabs, { ...entry, seen: now }];
+    while (next.length > max) {
+      const old = next.filter((t) => t.key !== entry.key).reduce((a, b) => (b.seen < a.seen ? b : a));
+      next = next.filter((t) => t !== old);
+    }
+    return next;
+  }
+
+  // The tab shown after closing `key` (null: the terminal): the current one
+  // if another was closed, else its right neighbour, else its left.
+  function tabAfterClose(keys, key, current) {
+    if (current !== key) return current;
+    const i = keys.indexOf(key);
+    return keys[i + 1] ?? keys[i - 1] ?? null;
+  }
+
   return {
     diffKinds, diffStat, escapeAction, serial, frontMatter, markdownBlocks, inlineSpans, relativeInside, searchFiles, findAll, textRanges, hitView, entersWsl, promptLike, shellReady, statusMark, treeMarks,
     previewOnChange, previewPlacement, previewWidth, previewRestore, historyLabel, promptBlock, promptInput, groupNav, newTerminalGroup, ungroupTarget, groupSummary,
-    pipelineContext, pipelineOrder, recommendedPipeline, sameAgent, subagentState, subagentsInRecommended, resumeLines, startLines, claudeNotice, noticeWanted, PREVIEW_MIN, TERMINAL_MIN,
+    pipelineContext, pipelineOrder, recommendedPipeline, sameAgent, subagentState, subagentsInRecommended, resumeLines, startLines, claudeNotice, noticeWanted, openTab, tabAfterClose, PREVIEW_MIN, TERMINAL_MIN,
   };
 }));
