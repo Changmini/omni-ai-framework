@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('agentApi', {
   focusPane: (id, target) => ipcRenderer.invoke('session:focusPane', id, target),
   activity: (id) => ipcRenderer.invoke('session:activity', id),
   openFile: (id, file) => ipcRenderer.invoke('open-file', id, file),
-  readFile: (id, file) => ipcRenderer.invoke('file:read', id, file),
+  readFile: (id, file, opts) => ipcRenderer.invoke('file:read', id, file, opts),
   revealFile: (id, file) => ipcRenderer.invoke('file:reveal', id, file),
   editorAvailable: () => ipcRenderer.invoke('editor:available'),
   gitStatus: (id, fresh) => ipcRenderer.invoke('git:status', id, fresh),

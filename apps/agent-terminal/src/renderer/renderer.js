@@ -3478,6 +3478,16 @@ function markdownView(text, link = null) {
   return box;
 }
 
+// The views of a file as it is: an SVG is a picture (그림) and its source
+// (원문); any other file is one view (an image shows as a picture).
+function fileViews(id, file) {
+  if (!/\.svg$/i.test(file)) return [{ key: 'file', label: '파일', load: () => api.readFile(id, file) }];
+  return [
+    { key: 'file', label: '그림', load: () => api.readFile(id, file) },
+    { key: 'source', label: '원문', load: () => api.readFile(id, file, { text: true }) },
+  ];
+}
+
 // A file behind a Claude config item: Markdown is shown read ("읽기") and as
 // written ("원문"); other files (settings JSON) as they are.
 // `line`: shown from that line, marked (a content search result); a
@@ -3491,8 +3501,9 @@ function openConfigFile(id, file, line = null, find = null) {
       { key: 'read', label: '읽기', load: async () => { const r = await read(); return typeof r.text === 'string' ? { ...r, markdown: r.text, link: { id, base: r.path || file } } : r; } },
       { key: 'file', label: '원문', load: read },
     ]
-    : [{ key: 'file', label: '파일', load: read }];
-  openViewer({ path: file, views, key: line ? 'file' : undefined, line, find, actions: { reveal: () => api.revealFile(id, file) } });
+    : fileViews(id, file);
+  const lineKey = views.some((v) => v.key === 'source') ? 'source' : 'file'; // a search hit is a line of text
+  openViewer({ path: file, views, key: line ? lineKey : undefined, line, find, actions: { reveal: () => api.revealFile(id, file) } });
 }
 
 // Marks line `line` of a code view and scrolls it into view.
@@ -3781,7 +3792,7 @@ function openActivityFile(id, file, entry) {
   const input = entry && entry.detail && entry.detail.input;
   const lines = input && typeof input === 'object' ? editLines(entry.tool, input, entry.result) : null;
   if (lines) views.push({ key: 'change', label: '이번 변경', lines });
-  views.push({ key: 'file', label: '파일', load: () => api.readFile(id, file) });
+  views.push(...fileViews(id, file));
   openViewer({
     path: file, views,
     actions: { reveal: () => api.revealFile(id, file), editor: () => api.openFile(id, file) },
@@ -4065,14 +4076,14 @@ function openGitFile(id, root, f) {
     views.push({
       key: 'change', label: '새 파일',
       load: async () => {
-        const r = await api.readFile(id, abs);
+        const r = await api.readFile(id, abs, /\.svg$/i.test(abs) ? { text: true } : undefined); // an SVG's added lines
         return typeof r.text === 'string' ? { lines: r.text.replace(/\n$/, '').split('\n').map((l) => `+${l}`) } : r;
       },
     });
   } else {
     views.push({ key: 'change', label: '변경', load: () => api.gitDiff(id, f.path) });
   }
-  if (f.work !== 'D' && f.index !== 'D') views.push({ key: 'file', label: '파일', load: () => api.readFile(id, abs) });
+  if (f.work !== 'D' && f.index !== 'D') views.push(...fileViews(id, abs));
   openViewer({
     path: abs, views,
     actions: { reveal: () => api.revealFile(id, abs), editor: () => api.openFile(id, abs) },
