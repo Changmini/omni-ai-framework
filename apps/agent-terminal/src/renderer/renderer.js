@@ -403,7 +403,8 @@ function renderItem(id) {
     const led = h('span', 'led small');
     led.dataset.status = ag.status || 'working';
     const kind = ag.teammate ? '팀원' : '서브에이전트';
-    const meta = h('span', 'child-meta ellipsis', ag.tool ? `${ag.tool}` : kind);
+    // Its turn ended but a command it ran in the background still runs.
+    const meta = h('span', 'child-meta ellipsis', ag.tool ? `${ag.tool}` : ag.shellWait ? '명령 기다리는 중' : kind);
     // A teammate's value may come later ("—" until then); a subagent's never.
     if (ag.context || ag.teammate) {
       const pct = h('span', 'child-ctx', ag.context ? ` ${ag.context.pct}%` : ' —');
@@ -411,7 +412,7 @@ function renderItem(id) {
       meta.append(pct);
     }
     li.append(led, h('span', 'child-name ellipsis', agentName(ag)), meta);
-    li.title = [kind, ag.name, ag.type, CLAUDE_LABEL[ag.status]].filter(Boolean).join(' · ')
+    li.title = [kind, ag.name, ag.type, ag.shellWait ? '백그라운드로 실행한 명령이 끝나기를 기다리는 중' : CLAUDE_LABEL[ag.status]].filter(Boolean).join(' · ')
       + `\n${ag.context ? contextTitle(ag.context) : noContextWhy(ag)}`;
     if (ag.focusable) {
       // Split-pane teammate: jump to its tmux pane.
