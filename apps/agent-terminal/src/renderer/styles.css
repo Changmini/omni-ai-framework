@@ -940,23 +940,39 @@ textarea.pp-in { resize: vertical; font-family: var(--mono); font-size: 12px; li
   font-size: 12px; overflow-x: auto; scrollbar-width: none; white-space: nowrap;
 }
 .pipe-strip[hidden] { display: none; }
-/* File tabs above the terminal: 터미널, then the files opened (renderFileTabs). */
+/* File tabs above the terminal: 터미널, then the files opened, all one
+   width; < > page through them when they overflow (renderFileTabs). */
 .file-tabs {
-  flex: none; display: flex; align-items: flex-end; gap: 2px; height: 34px; padding: 0 8px;
-  border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; background: var(--panel);
+  flex: none; display: flex; align-items: flex-end; gap: 2px; height: 34px; padding: 0 0 0 8px;
+  border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0;
 }
 .file-tabs[hidden] { display: none; }
+.file-tabs-scroll { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.file-tabs-scroll::-webkit-scrollbar { display: none; }
 .file-tab {
-  flex: none; display: flex; align-items: center; gap: 7px; height: 28px; max-width: 220px; padding: 0 8px 0 10px;
+  flex: none; display: flex; align-items: center; gap: 7px; width: 168px; height: 28px; padding: 0 6px 0 10px;
   border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
   color: var(--muted); font-size: 12px; cursor: pointer; user-select: none;
 }
+.file-tab-term { width: auto; }
 .file-tab:hover { color: var(--text); }
 .file-tab.on { height: 29px; margin-bottom: -1px; background: var(--bg); color: var(--text); border-color: var(--line); }
 .file-tab-icon { flex: none; font-size: 11px; opacity: .8; }
-.file-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-tab-close { flex: none; border: 0; background: none; color: inherit; font: inherit; font-size: 11px; padding: 2px 3px; border-radius: 4px; opacity: .6; cursor: pointer; }
-.file-tab-close:hover { opacity: 1; background: var(--panel); }
+.file-tab-close:hover { opacity: 1; background: var(--bg); }
+.file-tabs-pager { flex: none; display: flex; align-self: center; gap: 2px; padding: 0 6px; border-left: 1px solid var(--line); }
+.file-tabs-pager[hidden] { display: none; }
+.file-tabs-page { width: 24px; height: 24px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.file-tabs-page:hover:not(:disabled) { background: var(--bg); }
+.file-tabs-page:disabled { color: var(--muted); opacity: .4; cursor: default; }
+.file-tab-tip {
+  position: fixed; z-index: 100; max-width: min(560px, calc(100vw - 8px)); padding: 6px 9px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+  font-size: 12px; color: var(--text); pointer-events: none; overflow-wrap: anywhere;
+}
+.file-tab-tip[hidden] { display: none; }
+.file-tab-tip-path { margin-top: 2px; color: var(--muted); font-size: 11px; }
 .strip-title { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; margin-right: 4px; padding: 2px 0; cursor: pointer; }
 .strip-title:hover { color: var(--text); }
 .strip-chip {
