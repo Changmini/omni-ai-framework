@@ -30,6 +30,7 @@ test('readTextFile: images come whole as data: URLs, by extension', async () => 
   assert.match((await readTextFile(w('Photo.JPG', png))).image, /^data:image\/jpeg;base64,/);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
   assert.strictEqual((await readTextFile(w('icon.svg', svg))).image, `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`);
+  assert.deepStrictEqual(await readTextFile(path.join(d, 'icon.svg'), { asText: true }), { size: svg.length, text: svg, truncated: false }, 'source view');
   // Larger than IMAGE_MAX: size only, nothing read into memory.
   const huge = path.join(d, 'huge.png');
   fs.writeFileSync(huge, '');

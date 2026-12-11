@@ -261,10 +261,10 @@ function registerIpc() {
   });
   // The in-app viewer: read a file, show it in the system file manager, and
   // whether a vscode:// handler exists. Only files the session allows.
-  ipcMain.handle('file:read', async (_e, id, file) => {
+  ipcMain.handle('file:read', async (_e, id, file, opts) => {
     const t = await manager.resolveFile(str(id, 20), str(file, 4000));
     if (!t) return { error: '이 파일은 열 수 없습니다' };
-    return { path: t.path, ...(await readTextFile(t.host)) };
+    return { path: t.path, ...(await readTextFile(t.host, { asText: Boolean(opts && opts.text === true) })) };
   });
   ipcMain.handle('file:reveal', async (_e, id, file) => {
     const t = await manager.resolveFile(str(id, 20), str(file, 4000));

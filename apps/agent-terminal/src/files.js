@@ -2,7 +2,8 @@
 
 // Reads a file for the in-app viewer: at most VIEW_MAX bytes (the start of a
 // larger file), no binary content, UTF-8 text; or an image, whole, as a data:
-// URL (the page's CSP allows img-src data:). Nothing is ever written.
+// URL (the page's CSP allows img-src data:). `asText` reads an image that is
+// text (SVG) as text, for its source. Nothing is ever written.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -31,14 +32,14 @@ async function readFully(fh, buf, pos) {
   return got;
 }
 
-async function readTextFile(file) {
+async function readTextFile(file, { asText = false } = {}) {
   let fh;
   try {
     fh = await fs.promises.open(file, 'r');
     const st = await fh.stat();
     if (!st.isFile()) return { error: '파일이 아닙니다' };
     const type = IMAGE_TYPES[path.extname(file).toLowerCase()];
-    if (type) {
+    if (type && !asText) {
       if (st.size > IMAGE_MAX) return { size: st.size, tooLarge: true, limit: IMAGE_MAX };
       const img = Buffer.alloc(st.size);
       const got = await readFully(fh, img, 0);
