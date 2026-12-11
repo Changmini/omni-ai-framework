@@ -136,3 +136,54 @@ test('main Stop with no background tasks clears leftover agents', () => {
   assert.deepStrictEqual(reduce(s, { hook_event_name: 'Stop', background_tasks: [] }).agents, {});
   assert.strictEqual(Object.keys(reduce(s, { hook_event_name: 'Stop' }).agents).length, 2, 'no field: keep');
 });
+
+// Order captured on Claude Code 2.1.345: a background subagent runs a shell in
+// the background, ends its turn, and is woken when the shell ends.
+const SUB = { session_id: 's', agent_id: 'asub-1', agent_type: 'general-purpose' };
+const shellTask = (status = 'running') => ({ id: 'bshell1', type: 'shell', status, description: 'Sleep', command: 'sleep 15' });
+const subTask = { id: 'asub-1', type: 'subagent', status: 'running', agent_type: 'general-purpose' };
+const startedShell = () => run(
+  { hook_event_name: 'SubagentStart', ...SUB },
+  { hook_event_name: 'PreToolUse', ...SUB, tool_name: 'Bash', tool_input: { command: 'sleep 15', run_in_background: true } },
+  { hook_event_name: 'PostToolUse', ...SUB, tool_name: 'Bash', tool_response: { stdout: '', backgroundTaskId: 'bshell1' } },
+  { hook_event_name: 'SubagentStop', ...SUB, background_tasks: [subTask, shellTask()] },
+);
+
+test('a subagent waiting on its own background shell stays listed', () => {
+  let s = startedShell();
+  assert.deepStrictEqual(s.agents['asub-1'], { type: 'general-purpose', name: null, status: 'working', tool: null, shellWait: true });
+  // The main turn ends while the shell runs: still listed.
+  s = reduce(s, { hook_event_name: 'Stop', session_id: 's', background_tasks: [shellTask()] });
+  assert.ok(s.agents['asub-1'], 'listed while its shell runs');
+  // A late event of the turn that ended changes nothing.
+  s = reduce(s, { hook_event_name: 'PostToolUse', ...SUB, tool_name: 'Read' });
+  assert.strictEqual(s.agents['asub-1'].shellWait, true);
+  // Woken when the shell ends, then done.
+  s = reduce(s, { hook_event_name: 'SubagentStart', ...SUB });
+  assert.deepStrictEqual(s.agents['asub-1'], { type: 'general-purpose', name: null, status: 'working', tool: null });
+  s = reduce(s, { hook_event_name: 'SubagentStop', ...SUB, background_tasks: [subTask] });
+  assert.deepStrictEqual([s.agents, s.shells], [{}, {}]);
+});
+
+test('a subagent whose shell ended without waking it goes', () => {
+  let s = startedShell();
+  s = reduce(s, { hook_event_name: 'SubagentStop', session_id: 's', agent_id: 'aother', background_tasks: [shellTask('completed')] });
+  assert.deepStrictEqual([s.agents, s.shells], [{}, {}]);
+});
+
+test('a subagent stops as before when it left no shell running', () => {
+  let s = run(
+    { hook_event_name: 'SubagentStart', ...SUB },
+    { hook_event_name: 'PostToolUse', ...SUB, tool_name: 'Bash', tool_response: { stdout: '', backgroundTaskId: 'bshell1' } },
+    // Its shell is not its: another task with that status, or none at all.
+    { hook_event_name: 'SubagentStop', ...SUB, background_tasks: [subTask, { id: 'bmain', type: 'shell', status: 'running' }] },
+  );
+  assert.deepStrictEqual([s.agents, s.shells], [{}, {}]);
+  s = run({ hook_event_name: 'SubagentStart', ...SUB }, { hook_event_name: 'SubagentStop', ...SUB });
+  assert.deepStrictEqual(s.agents, {});
+});
+
+test('main Stop with nothing left running forgets the shells too', () => {
+  const s = reduce(startedShell(), { hook_event_name: 'Stop', session_id: 's', background_tasks: [] });
+  assert.deepStrictEqual([s.agents, s.shells], [{}, {}]);
+});

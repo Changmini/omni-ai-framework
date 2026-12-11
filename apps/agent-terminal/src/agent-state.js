@@ -11,6 +11,7 @@
 //   null    - Claude is not running in this terminal
 
 const MAX_STOPPED = 200;
+const MAX_SHELLS = 20; // background shells remembered per subagent
 const WAIT_NOTIFICATIONS = new Set(['permission_prompt', 'agent_needs_input', 'elicitation_dialog', 'elicitation_url_dialog']);
 
 function emptyState() {
@@ -20,7 +21,8 @@ function emptyState() {
     message: null,
     sessionId: null,
     cwd: null,
-    agents: {}, // agent_id -> { type, name, status, tool }
+    agents: {}, // agent_id -> { type, name, status, tool, shellWait? }
+    shells: {}, // agent_id -> ids of background shells that subagent started
     teammates: {}, // teammate name -> { status }
     stopped: [], // recent agent_ids that sent SubagentStop (newest last)
     updatedAt: 0,
@@ -33,6 +35,7 @@ function reduce(prev, ev, now = Date.now()) {
     ...prev,
     agents: { ...prev.agents },
     teammates: { ...prev.teammates },
+    shells: { ...prev.shells },
     updatedAt: now,
   };
   if (ev.session_id) s.sessionId = ev.session_id;
@@ -67,9 +70,16 @@ function reduce(prev, ev, now = Date.now()) {
       touch({ status: 'working', tool: ev.tool_name || null, ...(agentId ? {} : { message: null }) });
       break;
     case 'PostToolUse':
-    case 'PostToolUseFailure':
+    case 'PostToolUseFailure': {
       touch({ status: 'working', tool: null });
+      // A subagent's Bash run in the background: its task id, to know at
+      // SubagentStop that the subagent still waits on it.
+      const bgId = ev.tool_response && ev.tool_response.backgroundTaskId;
+      if (agentId && typeof bgId === 'string' && bgId) {
+        s.shells[agentId] = [...(s.shells[agentId] || []).filter((x) => x !== bgId), bgId].slice(-MAX_SHELLS);
+      }
       break;
+    }
     case 'PermissionRequest':
       touch({ status: 'waiting', tool: ev.tool_name || null, ...(agentId ? {} : { message: ev.tool_name ? `${ev.tool_name} 승인 대기` : '승인 대기' }) });
       break;
@@ -84,11 +94,24 @@ function reduce(prev, ev, now = Date.now()) {
       if (agentId) {
         s.stopped = (prev.stopped || []).filter((x) => x !== agentId);
         touchAgent({ status: 'working', tool: null });
+        delete s.agents[agentId].shellWait;
       }
       break;
     case 'SubagentStop':
       if (agentId) {
-        delete s.agents[agentId];
+        // A subagent that ends its turn while a shell it started in the
+        // background still runs is not done: Claude Code wakes it (a new
+        // SubagentStart) when the shell ends, and lists it meanwhile as
+        // "waiting on 1 shell" (seen on 2.1.345). It stays listed.
+        const waiting = runningShells(ev, s.shells[agentId]);
+        if (waiting.length) {
+          const a = s.agents[agentId] || { type: ev.agent_type || null, name: null };
+          s.agents[agentId] = { ...a, status: 'working', tool: null, shellWait: true };
+          s.shells[agentId] = waiting;
+        } else {
+          delete s.agents[agentId];
+          delete s.shells[agentId];
+        }
         s.stopped = [...(prev.stopped || []).filter((x) => x !== agentId), agentId].slice(-MAX_STOPPED);
       }
       break;
@@ -97,7 +120,7 @@ function reduce(prev, ev, now = Date.now()) {
         touchMain({ status: 'idle', tool: null, message: null });
         // background_tasks lists what still runs after this turn ([] when
         // nothing does, seen on 2.1.318). Then any agent left is stale.
-        if (Array.isArray(ev.background_tasks) && ev.background_tasks.length === 0) s.agents = {};
+        if (Array.isArray(ev.background_tasks) && ev.background_tasks.length === 0) { s.agents = {}; s.shells = {}; }
       } else {
         touchAgent({ status: 'idle', tool: null });
       }
@@ -126,7 +149,26 @@ function reduce(prev, ev, now = Date.now()) {
     default:
       break;
   }
+  // Every event that lists the running background tasks tells which shells
+  // ended: a subagent waiting on none of its shells any more is gone (it was
+  // stopped, say; one that wakes up sends SubagentStart first).
+  if (Array.isArray(ev.background_tasks)) {
+    for (const [k, a] of Object.entries(s.agents)) {
+      if (a.shellWait && k !== agentId && !runningShells(ev, s.shells[k]).length) {
+        delete s.agents[k];
+        delete s.shells[k];
+      }
+    }
+  }
   return s;
+}
+
+// The ones of `ids` that `ev.background_tasks` lists as running shells.
+function runningShells(ev, ids) {
+  if (!ids || !ids.length || !Array.isArray(ev.background_tasks)) return [];
+  const running = new Set(ev.background_tasks
+    .filter((t) => t && t.type === 'shell' && t.status === 'running').map((t) => t.id));
+  return ids.filter((x) => running.has(x));
 }
 
 // Folds team members (from the team config) into the agent list so teammates
