@@ -556,6 +556,18 @@ class SessionManager {
   // time for this folder (asked only for a folder not asked yet). The page
   // asks fresh on ⟳ and at the end of Claude's turn, not on the refreshes
   // while Claude works: inside WSL each ask starts wsl.exe.
+  // The project the terminal is in now: the root its file tree lists (the
+  // git repository of its folder, else the folder), or null.
+  async projectRoot(id) {
+    const s = this.sessions.get(id);
+    if (!s || !s.cwd) return null;
+    if (s.tree && s.tree.cwd === s.cwd) return s.tree.root;
+    const cwd = s.cwd;
+    const found = await fileTree.findRoot(this.hostPath(s, cwd));
+    if (cwd !== s.cwd) return null;
+    return s.wsl ? windowsToWsl(found.dir) || cwd : found.dir;
+  }
+
   async fileTree(id, rel = '', fresh = false) {
     const s = this.sessions.get(id);
     if (!s || !s.cwd) return { error: '터미널이 없습니다' };
