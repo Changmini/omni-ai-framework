@@ -666,9 +666,27 @@
     return t.split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
   }
 
+  // What to tell the user about a terminal's main Claude going from `prev`
+  // to `next` (agent-state.js statuses), or null: it finished a turn, waits
+  // for approval, or hit an API error. A status repeated, or idle reached
+  // from anything but work (a prompt nudge, a restart), tells nothing.
+  function claudeNotice(prev, next) {
+    const was = prev && prev.status;
+    const now = next && next.status;
+    if (!now || was === now) return null;
+    if (now === 'waiting') return { kind: 'waiting', text: (next.message || '승인 대기') };
+    if (now === 'error') return { kind: 'error', text: (next.message || 'API 오류') };
+    if (now === 'idle' && was === 'working') return { kind: 'idle', text: '작업이 끝났습니다' };
+    return null;
+  }
+
+  // Tell only about a terminal the user is not looking at: another one is
+  // shown, the graph view covers it, or the app window is not in front.
+  const noticeWanted = ({ on, focused, shown }) => Boolean(on && (!focused || !shown));
+
   return {
     diffKinds, diffStat, escapeAction, serial, frontMatter, markdownBlocks, inlineSpans, relativeInside, searchFiles, findAll, textRanges, hitView, entersWsl, promptLike, shellReady, statusMark, treeMarks,
     previewOnChange, previewPlacement, previewWidth, previewRestore, historyLabel, promptBlock, promptInput, groupNav, newTerminalGroup, ungroupTarget, groupSummary,
-    pipelineContext, pipelineOrder, recommendedPipeline, sameAgent, subagentState, subagentsInRecommended, resumeLines, startLines, PREVIEW_MIN, TERMINAL_MIN,
+    pipelineContext, pipelineOrder, recommendedPipeline, sameAgent, subagentState, subagentsInRecommended, resumeLines, startLines, claudeNotice, noticeWanted, PREVIEW_MIN, TERMINAL_MIN,
   };
 }));

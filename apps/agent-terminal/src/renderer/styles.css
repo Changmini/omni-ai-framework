@@ -347,6 +347,8 @@ body.resizing .terminals { pointer-events: none; }
 }
 .dock-resizer:hover::after, .dock-resizer.dragging::after { background: var(--accent); }
 .font-range { width: 100%; margin: 2px 0 0; accent-color: var(--accent); }
+.notify-row { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--text); cursor: pointer; }
+.notify-row input { margin: 2px 0 0; accent-color: var(--accent); }
 .plan-bar { height: 6px; border-radius: 3px; background: rgba(125, 132, 148, .22); overflow: hidden; margin-top: 2px; }
 .plan-fill { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--ok); transition: width .3s; }
 .plan-bar[data-level="mid"] .plan-fill { background: var(--busy); }
@@ -478,6 +480,10 @@ body.resizing-v { cursor: row-resize; user-select: none; }
 .viewer-hit { position: absolute; left: 0; right: 0; background: rgba(227, 230, 236, .08); box-shadow: inset 2px 0 var(--text); pointer-events: none; }
 .viewer-body > .card-pre { max-height: none; border-radius: 0; background: none; padding: 10px 14px; font-size: 12.5px; white-space: pre; overflow-wrap: normal; min-width: max-content; }
 .viewer-msg { padding: 24px; color: var(--muted); font-size: 13px; }
+/* An image at its own size, shrunk to fit; checks show through transparency. */
+.viewer-image-box { padding: 16px; display: flex; justify-content: center; align-items: flex-start; }
+.viewer-image { max-width: 100%; height: auto; image-rendering: auto;
+  background: repeating-conic-gradient(#2a2d36 0 25%, #20232b 0 50%) 0 0 / 16px 16px; }
 /* Markdown read view */
 .md { max-width: 860px; padding: 18px 28px 40px; font-size: 13.5px; line-height: 1.7; color: var(--text); }
 .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 1.2em 0 .5em; line-height: 1.35; }

@@ -1,11 +1,22 @@
 'use strict';
 
 // Reads a file for the in-app viewer: at most VIEW_MAX bytes (the start of a
-// larger file), no binary content, UTF-8 text. Nothing is ever written.
+// larger file), no binary content, UTF-8 text; or an image, whole, as a data:
+// URL (the page's CSP allows img-src data:). Nothing is ever written.
 
 const fs = require('node:fs');
+const path = require('node:path');
 
 const VIEW_MAX = 1024 * 1024;
+// Image formats Chromium's <img> shows, by extension. SVG shown through <img>
+// runs no scripts and loads nothing.
+const IMAGE_TYPES = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.bmp': 'image/bmp', '.ico': 'image/x-icon', '.avif': 'image/avif', '.svg': 'image/svg+xml',
+};
+// Sent to the page as base64 (a third larger): a screenshot fits, a photo
+// archive does not.
+const IMAGE_MAX = 20 * 1024 * 1024;
 const SNIFF = 8192; // a NUL byte in this much means binary
 
 // Fills `buf` from `pos`: one read may return less than asked (network file
@@ -26,6 +37,13 @@ async function readTextFile(file) {
     fh = await fs.promises.open(file, 'r');
     const st = await fh.stat();
     if (!st.isFile()) return { error: '파일이 아닙니다' };
+    const type = IMAGE_TYPES[path.extname(file).toLowerCase()];
+    if (type) {
+      if (st.size > IMAGE_MAX) return { size: st.size, tooLarge: true, limit: IMAGE_MAX };
+      const img = Buffer.alloc(st.size);
+      const got = await readFully(fh, img, 0);
+      return { size: st.size, image: `data:${type};base64,${img.subarray(0, got).toString('base64')}` };
+    }
     const buf = Buffer.alloc(Math.min(st.size, VIEW_MAX));
     const len = await readFully(fh, buf, 0);
     if (buf.subarray(0, Math.min(len, SNIFF)).includes(0)) return { size: st.size, binary: true };
@@ -41,4 +59,4 @@ async function readTextFile(file) {
   }
 }
 
-module.exports = { readTextFile, readFully, VIEW_MAX };
+module.exports = { readTextFile, readFully, VIEW_MAX, IMAGE_MAX };

@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, clipboard, protocol, screen, session, webFrameMain } = require('electron');
+const { app, BrowserWindow, Menu, Notification, ipcMain, dialog, shell, clipboard, protocol, screen, session, webFrameMain } = require('electron');
 const pty = require('node-pty');
 const { SessionManager } = require('./sessions');
 const { startHookServer } = require('./hook-server');
@@ -58,6 +58,8 @@ function claudeDirs() {
 let previewWin = null; // the preview in its own window, when detached
 let previewActive = null; // the terminal the main window shows (the detached preview follows it)
 let previewWatch = null;
+const shownNotes = new Set(); // system notifications still on screen
+const NOTES_KEPT = 20;
 
 const send = (channel, payload) => {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -214,6 +216,30 @@ function registerIpc() {
   ipcMain.on('session:resize', (_e, id, cols, rows) => manager.resize(str(id, 20), int(cols), int(rows)));
   ipcMain.handle('session:reorder', (_e, ids) =>
     manager.reorder(Array.isArray(ids) ? ids.slice(0, 500).map((x) => str(x, 20)).filter(Boolean) : []));
+  // A terminal the user is not looking at needs them (renderer: notifyClaude).
+  // Shown notifications are kept referenced until closed, or their click
+  // handlers can be collected before the click. 'close' is not certain on
+  // every platform, so only the latest NOTES_KEPT are kept.
+  ipcMain.on('notify', (_e, n) => {
+    if (!n || !win || win.isDestroyed()) return;
+    const id = str(n.id, 20);
+    if (!win.isFocused()) win.flashFrame(true);
+    if (!Notification.isSupported()) return;
+    const note = new Notification({ title: str(n.title, 200) || 'Omni Agent Terminal', body: str(n.body, 300) || '' });
+    shownNotes.add(note);
+    if (shownNotes.size > NOTES_KEPT) shownNotes.delete(shownNotes.values().next().value);
+    const drop = () => shownNotes.delete(note);
+    note.on('close', drop);
+    note.on('click', () => {
+      drop();
+      if (!win || win.isDestroyed()) return;
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+      send('notify:click', id);
+    });
+    note.show();
+  });
   // Clipboard and links go through here: the page itself stays sandboxed.
   ipcMain.handle('clipboard:read', () => clipboard.readText());
   ipcMain.handle('clipboard:write', (_e, text) => {
@@ -318,6 +344,7 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.on('focus', () => win.flashFrame(false)); // the taskbar button stops flashing once seen
   // The main window is the app: closing it also closes a detached preview,
   // so the app quits (window-all-closed) instead of running on unseen.
   win.on('closed', () => {

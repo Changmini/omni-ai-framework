@@ -394,3 +394,24 @@ test('pipelines: lines that start a node Claude as its agent', () => {
   let n = 0;
   assert.deepStrictEqual(recommendedPipeline(() => `r${n++}`).nodes.map((x) => x.agent), ['omni-pipeline:lead', 'omni-pipeline:implementer', 'omni-pipeline:reviewer']);
 });
+
+test('claudeNotice: finished, waiting and error tell; repeats and other idles do not', () => {
+  const { claudeNotice } = require('../src/renderer/view-logic');
+  const st = (status, message = null) => ({ status, tool: null, message });
+  assert.deepStrictEqual(claudeNotice(st('working'), st('idle')), { kind: 'idle', text: '작업이 끝났습니다' });
+  assert.deepStrictEqual(claudeNotice(st('working'), st('waiting', 'Bash 승인 대기')), { kind: 'waiting', text: 'Bash 승인 대기' });
+  assert.deepStrictEqual(claudeNotice(st('working'), st('waiting')), { kind: 'waiting', text: '승인 대기' });
+  assert.deepStrictEqual(claudeNotice(st('working'), st('error', 'API 오류: overloaded')), { kind: 'error', text: 'API 오류: overloaded' });
+  assert.strictEqual(claudeNotice(st('waiting'), st('waiting', 'Bash 승인 대기')), null, 'still waiting');
+  assert.strictEqual(claudeNotice(st('waiting'), st('idle')), null, 'idle prompt after a wait');
+  assert.strictEqual(claudeNotice(null, st('idle')), null, 'first status seen');
+  assert.strictEqual(claudeNotice(st('idle'), null), null);
+});
+
+test('noticeWanted: only when on and the terminal is out of sight', () => {
+  const { noticeWanted } = require('../src/renderer/view-logic');
+  assert.strictEqual(noticeWanted({ on: true, focused: true, shown: true }), false, 'looking at it');
+  assert.strictEqual(noticeWanted({ on: true, focused: true, shown: false }), true, 'another terminal shown');
+  assert.strictEqual(noticeWanted({ on: true, focused: false, shown: true }), true, 'window behind others');
+  assert.strictEqual(noticeWanted({ on: false, focused: false, shown: false }), false, 'turned off');
+});

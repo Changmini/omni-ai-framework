@@ -71,4 +71,7 @@ contextBridge.exposeInMainWorld('agentApi', {
   onMeta: on('session:meta'),
   onActivity: on('session:activity'),
   onPlanUsage: on('plan:usage'),
+  // A system notification for a terminal; a click on it comes back as its id.
+  notify: (n) => ipcRenderer.send('notify', n),
+  onNotifyClick: on('notify:click'),
 });
