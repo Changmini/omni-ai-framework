@@ -1590,6 +1590,7 @@ function update(id, patch) {
   if (!a) return;
   if ('claude' in patch) notifyClaude(id, a, patch.claude);
   if (id === activeId && 'cwd' in patch && patch.cwd !== a.info.cwd) { loadConfig(); loadGit(); loadTree(); setTimeout(syncPreview, 0); } // new project
+  if ('cwd' in patch && patch.cwd !== a.info.cwd) checkTabsProject(id);
   Object.assign(a.info, patch);
   renderItem(id);
   if (id === activeId && 'claude' in patch) renderCtxDetail();
@@ -3384,7 +3385,10 @@ function diffStat(lines) {
 // shows only while files are open.
 const TAB_TIP_MS = 1000;
 const fileTabsEl = $('#file-tabs');
-const fileTabs = new Map(); // terminal id -> { tabs: [{ key, label, spec, view }], current: key | null }
+// A terminal's tabs belong to the project it was in when the first one
+// opened (`root`): moving to another project closes them, as the viewer
+// reads only files of the terminal's current project.
+const fileTabs = new Map(); // terminal id -> { tabs: [{ key, label, spec, view }], current: key | null, root }
 const tabsOf = (id) => fileTabs.get(id) || { tabs: [], current: null };
 const tabIcon = (p) => (/\.svg$/i.test(p) ? '◇' : /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i.test(p) ? '▦' : '≡');
 
@@ -3480,9 +3484,20 @@ function openViewer(spec) {
   const label = spec.label || String(spec.path).split(/[\\/]/).pop() || String(spec.path);
   ft.tabs = ViewLogic.openTab(ft.tabs, { key, label, spec, view: spec.key || null });
   ft.current = key;
+  if (!fileTabs.has(id) && id) api.projectRoot?.(id).then((root) => { ft.root = root; }).catch(() => {});
   fileTabs.set(id, ft);
   renderFileTabs();
   showViewer(spec, ft.tabs.find((t) => t.key === key));
+}
+
+// After a terminal's folder changed: its tabs go if it left their project.
+async function checkTabsProject(id) {
+  const ft = fileTabs.get(id);
+  if (!ft || !ft.root) return;
+  const root = await api.projectRoot?.(id).catch(() => null);
+  if (!root || root === ft.root || fileTabs.get(id) !== ft) return;
+  fileTabs.delete(id);
+  if (id === activeId) showTerminalTab(false);
 }
 
 function showFileTab(key) {
