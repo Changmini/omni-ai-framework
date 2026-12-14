@@ -441,3 +441,53 @@ test('ruleMeta: the main session only, with branch and folder', () => {
   assert.strictEqual(m.ruleMeta(id, ''), null);
   assert.strictEqual(m.ruleMeta('nope', 'A'), null);
 });
+
+test('a claude whose SessionEnd never came is replaced by the next one prompted in the terminal', () => {
+  const { m, events } = setup();
+  const { id } = m.create({ cwd: '/repo', command: '' });
+  const view = () => events.filter(([c, p]) => c === 'session:agent' && p.id === id).at(-1)[1].claude;
+  m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'A' });
+  m.onHookEvent(id, { hook_event_name: 'Stop', session_id: 'A' });
+  // A was killed: no SessionEnd. A new claude starts and waits at its prompt.
+  m.onStatusLine(id, { session_id: 'B', cwd: '/repo' });
+  m.onHookEvent(id, { hook_event_name: 'Notification', notification_type: 'idle_prompt', session_id: 'B' });
+  assert.strictEqual(view().session.id, 'A');
+  m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
+  m.onHookEvent(id, { hook_event_name: 'SubagentStart', session_id: 'B', agent_id: 'b1', agent_type: 'Explore' });
+  const v = view();
+  assert.deepStrictEqual([v.session.id, v.status], ['B', 'working']);
+  // (The stub team config adds a teammate.)
+  assert.deepStrictEqual(v.agents.filter((a) => !a.teammate).map((a) => [a.id, a.type, a.status]), [['b1', 'Explore', 'working']], 'its subagent is listed, no row for B itself');
+  assert.ok(m.ruleMeta(id, 'B'));
+  assert.strictEqual(m.ruleMeta(id, 'A'), null);
+});
+
+test('the main claude is not replaced by a tmux pane, a teammate, or while it runs a tool', () => {
+  const cases = [
+    ['a claude in a tmux pane', (m, id) => m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' }, { pane: '%3' })],
+    ['a teammate', (m, id) => {
+      m.onHookEvent(id, { hook_event_name: 'TeammateIdle', session_id: 'B', teammate_name: 'docs' });
+      m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
+    }],
+    ['a main claude in a tool call', (m, id) => {
+      m.onHookEvent(id, { hook_event_name: 'PreToolUse', session_id: 'A', tool_name: 'Bash' });
+      m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
+    }],
+  ];
+  for (const [name, run] of cases) {
+    const { m, events } = setup();
+    const { id } = m.create({ cwd: '/repo', command: '' });
+    m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'A' });
+    run(m, id);
+    const v = events.filter(([c, p]) => c === 'session:agent' && p.id === id).at(-1)[1].claude;
+    assert.strictEqual(v.session.id, 'A', name);
+  }
+});
+
+test('a main claude in a tmux pane is not replaced by a prompt elsewhere', () => {
+  const { m, events } = setup();
+  const { id } = m.create({ cwd: '/repo', command: '' });
+  m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'A' }, { pane: '%0', socket: '/tmp/tmux-1000/default' });
+  m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
+  assert.strictEqual(events.filter(([c]) => c === 'session:agent').at(-1)[1].claude.session.id, 'A');
+});
