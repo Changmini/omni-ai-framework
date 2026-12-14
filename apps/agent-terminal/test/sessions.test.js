@@ -467,15 +467,11 @@ test('a claude whose SessionEnd never came is replaced by the next one prompted 
   assert.strictEqual(m.ruleMeta(id, 'A'), null);
 });
 
-test('the main claude is not replaced by a tmux pane, a teammate, or while it runs a tool', () => {
+test('the main claude is not replaced by a tmux pane or a teammate', () => {
   const cases = [
     ['a claude in a tmux pane', (m, id) => m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' }, { pane: '%3' })],
     ['a teammate', (m, id) => {
       m.onHookEvent(id, { hook_event_name: 'TeammateIdle', session_id: 'B', teammate_name: 'docs' });
-      m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
-    }],
-    ['a main claude in a tool call', (m, id) => {
-      m.onHookEvent(id, { hook_event_name: 'PreToolUse', session_id: 'A', tool_name: 'Bash' });
       m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
     }],
   ];
@@ -495,4 +491,15 @@ test('a main claude in a tmux pane is not replaced by a prompt elsewhere', () =>
   m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'A' }, { pane: '%0', socket: '/tmp/tmux-1000/default' });
   m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
   assert.strictEqual(events.filter(([c]) => c === 'session:agent').at(-1)[1].claude.session.id, 'A');
+});
+
+test('a claude killed in a tool call is replaced too', () => {
+  const { m, events } = setup();
+  const { id } = m.create({ cwd: '/repo', command: '' });
+  m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'A' });
+  m.onHookEvent(id, { hook_event_name: 'PreToolUse', session_id: 'A', tool_name: 'Bash' }); // killed here
+  assert.ok(m.ruleMeta(id, 'B', '', { hook_event_name: 'UserPromptSubmit', session_id: 'B' }));
+  m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
+  const v = events.filter(([c]) => c === 'session:agent').at(-1)[1].claude;
+  assert.deepStrictEqual([v.session.id, v.status, v.tool], ['B', 'working', null]);
 });

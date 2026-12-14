@@ -867,12 +867,13 @@ class SessionManager {
   // A prompt typed into another claude than the main one, in a plain
   // terminal: the main one is gone though its SessionEnd never came (killed,
   // crashed). Both report through the app's claude wrapper (no tmux pane),
-  // and only one claude runs in the foreground of a terminal. Not while the
-  // main one is in a tool call: a claude it started could report here too.
+  // and only one claude runs in the foreground of a terminal. Also when the
+  // main one was in a tool call (where a killed claude usually stops): a
+  // claude started from Claude's tools never reports here (no wrapper there,
+  // and OMNI_HOOKED keeps the tmux hook quiet).
   replacesPrimary(s, sid, ev, meta) {
     return Boolean(sid && s.primarySid && sid !== s.primarySid && ev.hook_event_name === 'UserPromptSubmit'
-      && !ev.agent_id && !meta.pane && !s.primaryPane && !s.teammateSids.has(sid)
-      && !(s.claude.status === 'working' && s.claude.tool));
+      && !ev.agent_id && !meta.pane && !s.primaryPane && !s.teammateSids.has(sid));
   }
 
   // The main claude session is gone (SessionEnd, or its tmux pane closed).
