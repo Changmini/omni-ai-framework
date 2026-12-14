@@ -66,7 +66,7 @@ function textMap(map) {
 }
 
 class Rules {
-  // emit(channel, payload) to the page; meta(terminalId, sessionId, cwd)
+  // emit(channel, payload) to the page; meta(terminalId, sessionId, cwd, event)
   // gives { branch, cwd } for the terminal's main session, null for any other;
   // record({ ruleId, ruleName, terminal, text }) keeps a `result` text.
   // agent({ ruleId, ruleName, text, tools, terminal, cwd, distro }) starts a
@@ -97,7 +97,7 @@ class Rules {
   }
 
   vars(id, ev) {
-    const m = this.meta(id, String(ev.session_id || ''), typeof ev.cwd === 'string' ? ev.cwd : '');
+    const m = this.meta(id, String(ev.session_id || ''), typeof ev.cwd === 'string' ? ev.cwd : '', ev);
     if (!m) return null; // not the terminal's main session
     return RuleLogic.vars(ev, { ...m, terminal: this.names.get(id) || '' });
   }
@@ -179,7 +179,7 @@ class Rules {
       } else if (rule.action.kind === 'agent') {
         const text = RuleLogic.fillText(rule.action.text, v).trim();
         if (!text || !this.due(rule, id, ev, text)) continue;
-        const m = this.meta(id, String(ev.session_id || ''), typeof ev.cwd === 'string' ? ev.cwd : '') || {};
+        const m = this.meta(id, String(ev.session_id || ''), typeof ev.cwd === 'string' ? ev.cwd : '', ev) || {};
         this.agent({ ruleId: rule.id, ruleName: rule.name, text, tools: rule.action.tools, terminal: this.names.get(id) || '', cwd: v.cwd, distro: m.distro || null });
         this.fire(rule, id);
       } else if (rule.action.kind === 'fill') {

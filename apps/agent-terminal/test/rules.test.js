@@ -263,3 +263,17 @@ test('rules: an agent scope follows the agent, in any terminal, and its subagent
   assert.deepStrictEqual(RuleLogic.describeParts({ event: 'timer', minutes: 60, action: { kind: 'agent', history: false, dir: '/home/user/sample-app' } }),
     { when: ['1시간마다', 'sample-app'], what: '새 Claude에게 시키기' });
 });
+
+test('a prompt that makes its claude the main one gets its rules (SessionEnd of the last one lost)', () => {
+  const { SessionManager } = require('../src/sessions');
+  const m = new SessionManager({ spawn: () => ({ onData() {}, onExit() {}, write() {}, resize() {}, kill() {} }), emit: () => {}, shell: { file: 'sh', args: [] }, pollMs: 0, gitBranch: () => 'feature/sample' });
+  const { id } = m.create({ cwd: '/home/user/sample-app', command: '' });
+  const r = new Rules({ meta: (t, sid, cwd, ev) => m.ruleMeta(t, sid, cwd, ev), now: () => 1000 });
+  r.set({ rules: [rule()], names: { [id]: 'sample-app' } });
+  // As the hook server does: the reply first, then the event.
+  const hook = (ev) => { const out = r.reply(id, ev); m.onHookEvent(id, ev); return out; };
+  assert.ok(hook(prompt('a', 'A')));
+  hook({ hook_event_name: 'Stop', session_id: 'A' });
+  // A was killed without SessionEnd; a new claude B gets the first prompt.
+  assert.deepStrictEqual(hook(prompt('b', 'B')), { additionalContext: '참고: sample-app feature/sample' });
+});
