@@ -452,7 +452,12 @@ test('a claude whose SessionEnd never came is replaced by the next one prompted 
   m.onStatusLine(id, { session_id: 'B', cwd: '/repo' });
   m.onHookEvent(id, { hook_event_name: 'Notification', notification_type: 'idle_prompt', session_id: 'B' });
   assert.strictEqual(view().session.id, 'A');
-  m.onHookEvent(id, { hook_event_name: 'UserPromptSubmit', session_id: 'B' });
+  // Rules answer the prompt before the app takes it in: it already counts.
+  const prompt = { hook_event_name: 'UserPromptSubmit', session_id: 'B' };
+  assert.ok(m.ruleMeta(id, 'B', '', prompt));
+  assert.strictEqual(m.ruleMeta(id, 'B', '', { hook_event_name: 'Notification', session_id: 'B' }), null);
+  assert.strictEqual(m.ruleMeta(id, 'B'), null);
+  m.onHookEvent(id, prompt);
   m.onHookEvent(id, { hook_event_name: 'SubagentStart', session_id: 'B', agent_id: 'b1', agent_type: 'Explore' });
   const v = view();
   assert.deepStrictEqual([v.session.id, v.status], ['B', 'working']);

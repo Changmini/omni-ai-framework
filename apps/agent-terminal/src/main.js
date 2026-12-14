@@ -29,7 +29,7 @@ let plan = null;
 // The automation rules: run on the main session of a terminal only.
 const rules = new Rules({
   emit: (ch, p) => send(ch, p),
-  meta: (id, sid, cwd) => (manager ? manager.ruleMeta(id, sid, cwd) : null),
+  meta: (id, sid, cwd, ev) => (manager ? manager.ruleMeta(id, sid, cwd, ev) : null),
   record: (e) => { if (results) results.add({ ...e, kind: 'hook' }); },
   agent: (job) => { if (automation) automation.runHook(job).catch(() => {}); },
 });

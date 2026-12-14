@@ -341,9 +341,14 @@ class SessionManager {
   // becomes the main one. The branch is that of `cwd` when the terminal has
   // not caught up with it yet (`cd dir && claude` reports no new folder
   // before the first hook).
-  ruleMeta(id, sid, cwd = '') {
+  // `ev`: the hook event asked about. Rules answer a hook before the app takes
+  // it in (onHookEvent), so a prompt that is about to make its claude the
+  // main one (replacesPrimary) already counts as the main session's; only
+  // the app's wrapper claude is answered (never a tmux pane).
+  ruleMeta(id, sid, cwd = '', ev = null) {
     const s = this.sessions.get(id);
-    if (!s || !sid || s.teammateSids.has(sid) || (s.primarySid && sid !== s.primarySid)) return null;
+    if (!s || !sid || s.teammateSids.has(sid)) return null;
+    if (s.primarySid && sid !== s.primarySid && !(ev && this.replacesPrimary(s, sid, ev, {}))) return null;
     const branch = cwd && cwd !== s.cwd ? this.gitBranch(this.hostPath(s, cwd)) : s.branch;
     return { branch: branch || '', cwd: cwd || s.claude.cwd || s.cwd || '', distro: s.wsl ? s.wsl.distro : null };
   }
